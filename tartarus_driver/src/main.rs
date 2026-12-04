@@ -16,7 +16,7 @@ use windows::Win32::Foundation::BOOL;
 use windows::Win32::System::Console::{FreeConsole, SetConsoleCtrlHandler};
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYBD_EVENT_FLAGS, KEYEVENTF_EXTENDEDKEY,
-    KEYEVENTF_KEYUP, KEYEVENTF_SCANCODE, VIRTUAL_KEY, VK_LCONTROL, VK_LMENU, VK_LSHIFT, VK_RCONTROL,
+    KEYEVENTF_KEYUP, KEYEVENTF_SCANCODE, VIRTUAL_KEY, VK_LCONTROL, VK_LMENU, VK_LSHIFT, VK_LWIN, VK_RCONTROL,
     VK_RMENU, VK_RSHIFT,
 };
 
@@ -345,7 +345,43 @@ fn explicit_scan_code(vk: VIRTUAL_KEY) -> Option<(u16, bool)> {
     }
 }
 
-fn send_key(vk: VIRTUAL_KEY, key_up: bool) {
+// Sends one key event. A VIRTUAL_KEY carrying vkname's modifier flags (a
+// shortcut like CTRL+Z from config.toml) expands to: modifiers down, key
+// down on press; key up, modifiers up (reverse order) on release.
+pub(crate) fn send_key(vk: VIRTUAL_KEY, key_up: bool) {
+    use vkname::{BASE_MASK, MOD_ALT, MOD_CTRL, MOD_SHIFT, MOD_WIN, PASSTHROUGH, RIGHT_CLICK};
+    if vk == PASSTHROUGH || vk == RIGHT_CLICK {
+        return;
+    }
+    let flags = vk.0 & !BASE_MASK;
+    if flags == 0 {
+        return send_single_key(vk, key_up);
+    }
+    let mods: Vec<VIRTUAL_KEY> = [
+        (MOD_CTRL, VK_LCONTROL),
+        (MOD_SHIFT, VK_LSHIFT),
+        (MOD_ALT, VK_LMENU),
+        (MOD_WIN, VK_LWIN),
+    ]
+    .iter()
+    .filter(|(f, _)| flags & f != 0)
+    .map(|(_, k)| *k)
+    .collect();
+    let base = VIRTUAL_KEY(vk.0 & BASE_MASK);
+    if key_up {
+        send_single_key(base, true);
+        for m in mods.iter().rev() {
+            send_single_key(*m, true);
+        }
+    } else {
+        for m in &mods {
+            send_single_key(*m, false);
+        }
+        send_single_key(base, false);
+    }
+}
+
+fn send_single_key(vk: VIRTUAL_KEY, key_up: bool) {
     let key_up_flag = if key_up { KEYEVENTF_KEYUP } else { KEYBD_EVENT_FLAGS(0) };
     let ki = match explicit_scan_code(vk) {
         // Scan-code-based send: wVk is ignored by SendInput once

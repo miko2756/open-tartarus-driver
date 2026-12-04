@@ -74,7 +74,37 @@
   }
   .key-picker {
     display: flex;
+    flex-wrap: wrap;
     gap: 0.3rem;
+  }
+  .key-picker .key-mods {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+    flex: 1 0 100%;
+  }
+  .key-picker .mod-chip,
+  .key-picker .rec-btn {
+    font: inherit;
+    font-size: 0.75rem;
+    padding: 0.15rem 0.5rem;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+    width: auto;
+  }
+  .key-picker .mod-chip[aria-pressed="true"] {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--accent-text);
+  }
+  .key-picker .mod-chip:disabled { opacity: 0.35; cursor: not-allowed; }
+  .key-picker .rec-btn { margin-left: auto; }
+  .key-picker .rec-btn.recording {
+    border-color: var(--err);
+    color: var(--err);
   }
   .key-picker .key-cat {
     flex: 0 0 auto;
@@ -417,6 +447,9 @@ const I18N = {
     calibPromptPressKeys: "Try pressing keys...",
     calibTimeoutMsg: "(auto-stopped due to timeout)",
     unknownKeySuffix: "(unknown key)",
+    btnRecord: "● Record",
+    recordingPrompt: "Press a shortcut…",
+    recordTitle: "Click, then press the key or shortcut to assign (e.g. Ctrl+Shift+Z). Click again to cancel.",
   },
   ja: {
     pageTitle: "Tartarus Pro キーリマップ設定",
@@ -489,6 +522,9 @@ const I18N = {
     calibPromptPressKeys: "キーを押してみてください...",
     calibTimeoutMsg: "(タイムアウトのため自動停止しました)",
     unknownKeySuffix: "(未知のキー)",
+    btnRecord: "● 記録",
+    recordingPrompt: "ショートカットを押してください…",
+    recordTitle: "クリックしてから、割り当てたいキーまたはショートカット(例: Ctrl+Shift+Z)を押してください。もう一度クリックでキャンセル。",
   },
 };
 
@@ -561,9 +597,63 @@ function fillKeyValueOptions(valSelect, category, currentValue) {
 // repopulates the value select from scratch (defaulting to that category's
 // first entry, since the previous value generally won't exist in the new
 // category's list).
+// v1.0.7+combos: each picker also has Ctrl/Shift/Alt/Win toggle chips (the
+// saved value becomes e.g. "CTRL+SHIFT+Z") and a "Record" button that fills
+// the picker from a real key press in the browser.
+const MODIFIER_CHIPS = ['CTRL', 'SHIFT', 'ALT', 'WIN'];
+const MOD_ALIASES = { CONTROL: 'CTRL', LCTRL: 'CTRL', LSHIFT: 'SHIFT', LALT: 'ALT', LWIN: 'WIN' };
+const NO_MODIFIER_VALUES = ['PASSTHROUGH', 'RIGHT_CLICK'];
+
+function splitCombo(value) {
+  if (value == null) return { mods: [], base: null };
+  const parts = String(value).split('+').map(p => p.trim().toUpperCase());
+  if (parts.length < 2) return { mods: [], base: value };
+  const base = parts.pop();
+  return { mods: parts.map(m => MOD_ALIASES[m] || m), base };
+}
+
+// KeyboardEvent.code -> driver key name (null if the driver has no such key).
+function codeToKeyName(code) {
+  let m;
+  if ((m = /^Key([A-Z])$/.exec(code))) return m[1];
+  if ((m = /^Digit([0-9])$/.exec(code))) return m[1];
+  if ((m = /^F([0-9]{1,2})$/.exec(code)) && +m[1] >= 1 && +m[1] <= 24) return 'F' + m[1];
+  const named = {
+    ArrowLeft: 'LEFT', ArrowUp: 'UP', ArrowRight: 'RIGHT', ArrowDown: 'DOWN',
+    Space: 'SPACE', Enter: 'ENTER', NumpadEnter: 'ENTER', Tab: 'TAB', Escape: 'ESCAPE',
+    Backspace: 'BACKSPACE', Home: 'HOME', End: 'END', PageUp: 'PAGEUP',
+    PageDown: 'PAGEDOWN', Insert: 'INSERT', Delete: 'DELETE',
+    ShiftLeft: 'LSHIFT', ShiftRight: 'RSHIFT', ControlLeft: 'LCTRL', ControlRight: 'RCTRL',
+    AltLeft: 'LALT', AltRight: 'RALT',
+  };
+  return named[code] || null;
+}
+// Fallback for events without a usable .code (some remote/virtual keyboards).
+function eventToKeyName(e) {
+  const fromCode = e.code ? codeToKeyName(e.code) : null;
+  if (fromCode) return fromCode;
+  const k = e.key || '';
+  if (/^[a-zA-Z0-9]$/.test(k)) return k.toUpperCase();
+  if (/^F([1-9]|1[0-9]|2[0-4])$/.test(k)) return k;
+  const named = {
+    ArrowLeft: 'LEFT', ArrowUp: 'UP', ArrowRight: 'RIGHT', ArrowDown: 'DOWN', ' ': 'SPACE',
+    Enter: 'ENTER', Tab: 'TAB', Escape: 'ESCAPE', Backspace: 'BACKSPACE', Home: 'HOME',
+    End: 'END', PageUp: 'PAGEUP', PageDown: 'PAGEDOWN', Insert: 'INSERT', Delete: 'DELETE',
+    Shift: 'LSHIFT', Control: 'LCTRL', Alt: 'LALT',
+  };
+  return named[k] || null;
+}
+function isModifierEvent(e) {
+  return MODIFIER_CODES.includes(e.code) || ['Shift', 'Control', 'Alt', 'Meta'].includes(e.key);
+}
+const MODIFIER_CODES = ['ShiftLeft', 'ShiftRight', 'ControlLeft', 'ControlRight', 'AltLeft', 'AltRight', 'MetaLeft', 'MetaRight'];
+
+let activeRecorder = null; // { stop() } of the picker currently recording
+
 function makeKeyPicker(idPrefix, currentValue) {
   const wrap = document.createElement('span');
   wrap.className = 'key-picker';
+  const { mods, base } = splitCombo(currentValue);
 
   const catSelect = document.createElement('select');
   catSelect.className = 'key-cat';
@@ -577,18 +667,112 @@ function makeKeyPicker(idPrefix, currentValue) {
   catMedia.dataset.i18n = 'catMedia';
   catMedia.textContent = I18N[currentLang].catMedia;
   catSelect.append(catBasic, catMedia);
-  catSelect.value = categoryOf(currentValue);
+  catSelect.value = categoryOf(base);
 
   const valSelect = document.createElement('select');
   valSelect.className = 'key-val';
   valSelect.id = idPrefix + '-val';
-  fillKeyValueOptions(valSelect, catSelect.value, currentValue);
+  fillKeyValueOptions(valSelect, catSelect.value, base);
+
+  const modsRow = document.createElement('span');
+  modsRow.className = 'key-mods';
+  const chips = {};
+  for (const mod of MODIFIER_CHIPS) {
+    const chip = document.createElement('button');
+    chip.type = 'button';
+    chip.className = 'mod-chip';
+    chip.id = idPrefix + '-mod-' + mod.toLowerCase();
+    chip.textContent = mod === 'CTRL' ? 'Ctrl' : mod[0] + mod.slice(1).toLowerCase();
+    chip.setAttribute('aria-pressed', mods.includes(mod) ? 'true' : 'false');
+    chip.addEventListener('click', () => {
+      chip.setAttribute('aria-pressed', chip.getAttribute('aria-pressed') === 'true' ? 'false' : 'true');
+    });
+    chips[mod] = chip;
+    modsRow.appendChild(chip);
+  }
+
+  const syncChipAvailability = () => {
+    const noMods = NO_MODIFIER_VALUES.includes(valSelect.value);
+    for (const chip of Object.values(chips)) {
+      chip.disabled = noMods;
+      if (noMods) chip.setAttribute('aria-pressed', 'false');
+    }
+  };
+  syncChipAvailability();
+  valSelect.addEventListener('change', syncChipAvailability);
+
+  const recBtn = document.createElement('button');
+  recBtn.type = 'button';
+  recBtn.className = 'rec-btn';
+  recBtn.dataset.i18n = 'btnRecord';
+  recBtn.textContent = I18N[currentLang].btnRecord;
+  recBtn.title = I18N[currentLang].recordTitle;
+  modsRow.appendChild(recBtn);
+
+  const setValue = (newMods, newBase) => {
+    catSelect.value = categoryOf(newBase);
+    fillKeyValueOptions(valSelect, catSelect.value, newBase);
+    for (const mod of MODIFIER_CHIPS) {
+      chips[mod].setAttribute('aria-pressed', newMods.includes(mod) ? 'true' : 'false');
+    }
+    syncChipAvailability();
+  };
+
+  const startRecording = () => {
+    if (activeRecorder) activeRecorder.stop();
+    let lastModifierCode = null;
+    const onKeyDown = (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (isModifierEvent(e)) {
+        lastModifierCode = e.code || e.key;
+        return;
+      }
+      const name = eventToKeyName(e);
+      if (!name) return; // a key the driver can't send: keep listening
+      const held = [];
+      if (e.ctrlKey) held.push('CTRL');
+      if (e.shiftKey) held.push('SHIFT');
+      if (e.altKey) held.push('ALT');
+      if (e.metaKey) held.push('WIN');
+      setValue(held, name);
+      stop();
+    };
+    const onKeyUp = (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      // A lone modifier pressed and released: assign that modifier key itself.
+      if (isModifierEvent(e) && (e.code || e.key) === lastModifierCode
+          && !e.ctrlKey && !e.shiftKey && !e.altKey && !e.metaKey) {
+        const name = eventToKeyName(e);
+        if (name) { setValue([], name); stop(); }
+      }
+    };
+    const stop = () => {
+      window.removeEventListener('keydown', onKeyDown, true);
+      window.removeEventListener('keyup', onKeyUp, true);
+      recBtn.classList.remove('recording');
+      recBtn.textContent = I18N[currentLang].btnRecord;
+      if (activeRecorder && activeRecorder.btn === recBtn) activeRecorder = null;
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    window.addEventListener('keyup', onKeyUp, true);
+    recBtn.classList.add('recording');
+    recBtn.textContent = I18N[currentLang].recordingPrompt;
+    activeRecorder = { stop, btn: recBtn };
+  };
+
+  recBtn.addEventListener('click', () => {
+    if (activeRecorder && activeRecorder.btn === recBtn) activeRecorder.stop();
+    else startRecording();
+  });
 
   catSelect.addEventListener('change', () => {
     fillKeyValueOptions(valSelect, catSelect.value, null);
+    syncChipAvailability();
   });
 
-  wrap.append(catSelect, valSelect);
+  wrap.append(catSelect, valSelect, modsRow);
   return wrap;
 }
 
@@ -598,7 +782,12 @@ function fillSlot(slotId, idPrefix, value) {
 }
 
 function pickerValue(idPrefix) {
-  return document.getElementById(idPrefix + '-val').value;
+  const base = document.getElementById(idPrefix + '-val').value;
+  const mods = MODIFIER_CHIPS.filter(mod => {
+    const chip = document.getElementById(idPrefix + '-mod-' + mod.toLowerCase());
+    return chip && !chip.disabled && chip.getAttribute('aria-pressed') === 'true';
+  });
+  return mods.length ? mods.join('+') + '+' + base : base;
 }
 
 async function init() {

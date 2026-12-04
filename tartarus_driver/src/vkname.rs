@@ -56,11 +56,68 @@ const MEDIA_KEY_TABLE: &[(&str, VIRTUAL_KEY)] = &[
 
 const NUM_F_KEYS: u16 = 24;
 
+// Shortcut (combo) support: a key name like "CTRL+SHIFT+Z" is stored as the
+// base key's VIRTUAL_KEY with modifier flags packed into bits above 0xFF
+// (real VK codes are all <= 0xFE, so these bits are never set otherwise).
+// main.rs's send_key unpacks them and presses the modifiers around the key.
+pub const MOD_CTRL: u16 = 0x100;
+pub const MOD_SHIFT: u16 = 0x200;
+pub const MOD_ALT: u16 = 0x400;
+pub const MOD_WIN: u16 = 0x800;
+pub const BASE_MASK: u16 = 0xFF;
+
+// "PASSTHROUGH": leave the input alone. On the wheel / wheel-click it lets the
+// original mouse event through unchanged (normal scrolling / middle click);
+// on any other key it simply sends nothing.
+pub const PASSTHROUGH: VIRTUAL_KEY = VIRTUAL_KEY(0x1000);
+pub const PASSTHROUGH_NAME: &str = "PASSTHROUGH";
+
+// "RIGHT_CLICK": only meaningful for [middle_click] — the wheel click is
+// turned into a right mouse button press/release. Anywhere else it sends
+// nothing (keyboard keys can't produce mouse clicks in this driver).
+pub const RIGHT_CLICK: VIRTUAL_KEY = VIRTUAL_KEY(0x2000);
+pub const RIGHT_CLICK_NAME: &str = "RIGHT_CLICK";
+
+// (accepted names, flag, canonical name) in the order they're written out.
+const MODIFIERS: &[(&[&str], u16, &str)] = &[
+    (&["CTRL", "CONTROL", "LCTRL"], MOD_CTRL, "CTRL"),
+    (&["SHIFT", "LSHIFT"], MOD_SHIFT, "SHIFT"),
+    (&["ALT", "LALT"], MOD_ALT, "ALT"),
+    (&["WIN", "LWIN"], MOD_WIN, "WIN"),
+];
+
 /// Parses a human-readable key name (case-insensitive) into a VIRTUAL_KEY.
 /// Accepts: single digits "0".."9", single letters "A".."Z", "F1".."F24",
 /// and the names in KEY_TABLE. Returns None for anything else.
 pub fn vk_from_name(name: &str) -> Option<VIRTUAL_KEY> {
     let upper = name.trim().to_ascii_uppercase();
+    let parts: Vec<&str> = upper.split('+').map(str::trim).collect();
+    if parts.len() == 1 {
+        return base_vk_from_name(&upper);
+    }
+    let (base, mods) = parts.split_last()?;
+    let mut flags = 0u16;
+    for m in mods {
+        let (_, flag, _) = MODIFIERS.iter().find(|(names, _, _)| names.contains(m))?;
+        if flags & flag != 0 {
+            return None;
+        }
+        flags |= flag;
+    }
+    let vk = base_vk_from_name(base)?;
+    if vk == PASSTHROUGH || vk == RIGHT_CLICK {
+        return None;
+    }
+    Some(VIRTUAL_KEY(vk.0 | flags))
+}
+
+fn base_vk_from_name(upper: &str) -> Option<VIRTUAL_KEY> {
+    if upper == PASSTHROUGH_NAME {
+        return Some(PASSTHROUGH);
+    }
+    if upper == RIGHT_CLICK_NAME {
+        return Some(RIGHT_CLICK);
+    }
 
     if let Some(rest) = upper.strip_prefix('F')
         && let Ok(n) = rest.parse::<u16>()
@@ -89,6 +146,28 @@ pub fn vk_from_name(name: &str) -> Option<VIRTUAL_KEY> {
 /// falls back to a "0xNN" string so the configui page can still display it
 /// (as an unselectable option) instead of silently showing the wrong key.
 pub fn vk_to_name(vk: VIRTUAL_KEY) -> String {
+    if vk == PASSTHROUGH {
+        return PASSTHROUGH_NAME.to_string();
+    }
+    if vk == RIGHT_CLICK {
+        return RIGHT_CLICK_NAME.to_string();
+    }
+    let flags = vk.0 & !BASE_MASK;
+    if flags == 0 {
+        return base_vk_to_name(vk);
+    }
+    let mut out = String::new();
+    for (_, flag, canon) in MODIFIERS {
+        if flags & flag != 0 {
+            out.push_str(canon);
+            out.push('+');
+        }
+    }
+    out.push_str(&base_vk_to_name(VIRTUAL_KEY(vk.0 & BASE_MASK)));
+    out
+}
+
+fn base_vk_to_name(vk: VIRTUAL_KEY) -> String {
     let code = vk.0;
 
     if (VK_F1.0..VK_F1.0 + NUM_F_KEYS).contains(&code) {
@@ -113,6 +192,8 @@ pub fn all_key_names() -> Vec<String> {
     names.extend(('A'..='Z').map(String::from));
     names.extend((1..=NUM_F_KEYS).map(|n| format!("F{n}")));
     names.extend(KEY_TABLE.iter().map(|(n, _)| n.to_string()));
+    names.push(PASSTHROUGH_NAME.to_string());
+    names.push(RIGHT_CLICK_NAME.to_string());
     names
 }
 
@@ -183,6 +264,30 @@ mod tests {
         assert_eq!(vk_from_name("f1"), vk_from_name("F1"));
         assert_eq!(vk_from_name("NOT_A_KEY"), None);
         assert_eq!(vk_from_name(""), None);
+    }
+
+    #[test]
+    fn passthrough_round_trips_and_is_not_a_combo_base() {
+        assert_eq!(vk_from_name("passthrough"), Some(PASSTHROUGH));
+        assert_eq!(vk_to_name(PASSTHROUGH), "PASSTHROUGH");
+        assert_eq!(vk_from_name("CTRL+PASSTHROUGH"), None);
+        assert_eq!(vk_from_name("right_click"), Some(RIGHT_CLICK));
+        assert_eq!(vk_to_name(RIGHT_CLICK), "RIGHT_CLICK");
+        assert_eq!(vk_from_name("CTRL+RIGHT_CLICK"), None);
+    }
+
+    #[test]
+    fn combos_parse_and_round_trip() {
+        let vk = vk_from_name("ctrl+shift+z").unwrap();
+        assert_eq!(vk.0, b'Z' as u16 | MOD_CTRL | MOD_SHIFT);
+        assert_eq!(vk_to_name(vk), "CTRL+SHIFT+Z");
+        assert_eq!(vk_from_name("SHIFT+CTRL+Z"), Some(vk));
+        assert_eq!(vk_to_name(vk_from_name("LCTRL + C").unwrap()), "CTRL+C");
+        assert_eq!(vk_to_name(vk_from_name("ALT+F4").unwrap()), "ALT+F4");
+        assert_eq!(vk_from_name("CTRL+CTRL+C"), None);
+        assert_eq!(vk_from_name("CTRL+"), None);
+        assert_eq!(vk_from_name("FOO+C"), None);
+        assert_eq!(vk_from_name("C+CTRL"), None);
     }
 
     #[test]

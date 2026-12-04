@@ -7,6 +7,14 @@
 <a name="english"></a>
 ## English
 
+### v1.0.7-combo (fork)
+
+- **Added**: shortcut keys. Any key name can take `CTRL+`, `SHIFT+`, `ALT+` and `WIN+` prefixes (e.g. `key14 = "CTRL+SHIFT+Z"`); the modifiers are pressed before the key and released after it.
+- **Added**: `configui` key pickers have Ctrl/Shift/Alt/Win toggles and a "Record" button that fills the picker from a real key press.
+- **Added**: `PASSTHROUGH` — on `[wheel]`/`[middle_click]` it leaves the original mouse event untouched (normal scrolling / middle click); on any other key it sends nothing.
+- **Added**: `RIGHT_CLICK` for `[middle_click]` — the wheel click acts as a right mouse button.
+- **Added**: `installer/` — `Install.bat`/`install.ps1` (per-user install, Interception setup, start at sign-in, Start menu entries) and `uninstall.ps1`.
+
 ### v1.0.7
 
 - **Fixed**: mapping a key to `LSHIFT`/`RSHIFT`/`LCTRL`/`RCTRL`/`LALT`/`RALT` could be misread by games that read raw scan codes instead of virtual-key codes — confirmed on real hardware: `LSHIFT` arrived in Valorant as `RSHIFT`, and `RSHIFT` didn't register at all. These six keys now send the correct hardware scan code explicitly instead of relying on Windows' own (unreliable, for this specific left/right pair) translation. Every other key is unaffected.

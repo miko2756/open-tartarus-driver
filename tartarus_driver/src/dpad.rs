@@ -363,6 +363,52 @@ fn handle_interception_mouse(
         );
         return;
     }
+    // PASSTHROUGH on the wheel / wheel-click: hand the original mouse event
+    // back to Windows untouched (normal scrolling / middle click).
+    let wheel_pass = state.contains(MouseState::WHEEL)
+        && (if rolling >= 0 { dpad.wheel_up } else { dpad.wheel_down }) == vkname::PASSTHROUGH;
+    let middle_pass = state.intersects(MouseState::MIDDLE_BUTTON_DOWN | MouseState::MIDDLE_BUTTON_UP)
+        && dpad.middle_click == vkname::PASSTHROUGH;
+    // RIGHT_CLICK on the wheel-click: rewrite the middle button press/release
+    // into a right button press/release and send that instead.
+    if dpad.middle_click == vkname::RIGHT_CLICK
+        && state.intersects(MouseState::MIDDLE_BUTTON_DOWN | MouseState::MIDDLE_BUTTON_UP)
+    {
+        let mut new_state = state - (MouseState::MIDDLE_BUTTON_DOWN | MouseState::MIDDLE_BUTTON_UP);
+        if state.contains(MouseState::MIDDLE_BUTTON_DOWN) {
+            new_state |= MouseState::RIGHT_BUTTON_DOWN;
+        }
+        if state.contains(MouseState::MIDDLE_BUTTON_UP) {
+            new_state |= MouseState::RIGHT_BUTTON_UP;
+        }
+        ctx.send(
+            device,
+            &[Stroke::Mouse {
+                state: new_state,
+                flags,
+                rolling,
+                x,
+                y,
+                information,
+            }],
+        );
+        println!("[dpad] Tartarus middle click -> right click");
+        return;
+    }
+    if wheel_pass || middle_pass {
+        ctx.send(
+            device,
+            &[Stroke::Mouse {
+                state,
+                flags,
+                rolling,
+                x,
+                y,
+                information,
+            }],
+        );
+        return;
+    }
     if state.contains(MouseState::WHEEL) {
         let mapped = if rolling >= 0 { dpad.wheel_up } else { dpad.wheel_down };
         // One key tap (down + up) per wheel notch.

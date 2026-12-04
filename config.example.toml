@@ -18,6 +18,11 @@
 # the built-in default for that one entry and prints a warning to
 # logs/run.log — it never crashes the driver or breaks other entries.
 #
+# Shortcuts: prefix any key with CTRL+, SHIFT+, ALT+ and/or WIN+, e.g.
+# "CTRL+Z" or "CTRL+SHIFT+Z". Special values: "PASSTHROUGH" (on [wheel] /
+# [middle_click]: keep the normal mouse behavior; elsewhere: do nothing) and
+# "RIGHT_CLICK" ([middle_click] only: wheel click acts as right click).
+#
 # [keys.default] / [keys.layer1] / [keys.layer2]: the 20 analog keys, numbered
 # key01..key20 matching the number printed on each physical keycap.
 # [keys.default] is the normal (Default) layer. [keys.layer1]/[keys.layer2]
