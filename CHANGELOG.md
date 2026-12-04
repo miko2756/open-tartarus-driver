@@ -7,6 +7,10 @@
 <a name="english"></a>
 ## English
 
+### v1.0.12 (fork)
+
+- **Fixed**: The keypad stopped working after the PC woke from sleep (Windows resets USB devices, which left the driver holding dead connections). The driver now notices the wake, or the keypad dropping out, and reconnects on its own within a few seconds. Unplugging and replugging the keypad recovers the same way.
+
 ### v1.0.11 (fork)
 
 - **Added**: A real Windows installer, `TartarusDriver-Setup-1.0.11.exe`: one file with everything inside. A setup wizard installs for your account (no admin needed, except Windows' one-time prompt for the D-pad/wheel WinUSB setup), with options to **start the driver when you sign in to Windows** and to add a desktop shortcut. Running it again updates in place and keeps your key binds and presets.

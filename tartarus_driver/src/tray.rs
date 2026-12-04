@@ -41,6 +41,29 @@ const IDM_VERSION: usize = 3;
 const IDM_CHECK_UPDATES: usize = 4;
 const TRAY_ICON_ID: u32 = 1;
 const CLASS_NAME: PCWSTR = w!("TartarusDriverTrayWindowClass");
+const WM_POWERBROADCAST: u32 = 0x0218;
+const PBT_APMRESUMESUSPEND: usize = 0x7;
+const PBT_APMRESUMEAUTOMATIC: usize = 0x12;
+
+// The tray window, so the icon can be removed before an automatic restart
+// (otherwise a stale icon lingers until the mouse passes over it).
+static TRAY_HWND: std::sync::atomic::AtomicIsize = std::sync::atomic::AtomicIsize::new(0);
+
+pub fn remove_icon() {
+    let raw = TRAY_HWND.load(Ordering::SeqCst);
+    if raw == 0 {
+        return;
+    }
+    let nid = NOTIFYICONDATAW {
+        cbSize: size_of::<NOTIFYICONDATAW>() as u32,
+        hWnd: HWND(raw as _),
+        uID: TRAY_ICON_ID,
+        ..Default::default()
+    };
+    unsafe {
+        let _ = Shell_NotifyIconW(NIM_DELETE, &nid);
+    }
+}
 
 // Public repo's Releases page — where a newer version, if any, would be
 // published. This project has no auto-update check of its own (no telemetry,
@@ -82,6 +105,18 @@ unsafe extern "system" fn wnd_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam:
                 _ => {}
             }
             LRESULT(0)
+        }
+        WM_POWERBROADCAST => {
+            // Windows resets USB devices across sleep, which leaves the
+            // driver's open handles dead. On resume, reconnect from scratch.
+            if wparam.0 == PBT_APMRESUMEAUTOMATIC || wparam.0 == PBT_APMRESUMESUSPEND {
+                println!("[tray] Windows resumed from sleep.");
+                std::thread::spawn(|| {
+                    std::thread::sleep(std::time::Duration::from_secs(3));
+                    crate::request_restart("Windows woke from sleep");
+                });
+            }
+            LRESULT(1)
         }
         WM_DESTROY => {
             let nid = NOTIFYICONDATAW {
@@ -135,7 +170,13 @@ fn open_settings_page() {
         .and_then(|p| p.parent().map(|d| d.join("tartarus_settings.exe")))
         .filter(|p| p.exists());
     if let Some(app) = app {
-        if std::process::Command::new(&app).spawn().is_ok() {
+        use std::process::Stdio;
+        let spawned = std::process::Command::new(&app)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn();
+        if spawned.is_ok() {
             return;
         }
     }
@@ -193,6 +234,8 @@ pub fn spawn_tray_icon_thread() {
                 return;
             }
         };
+
+        TRAY_HWND.store(hwnd.0 as isize, Ordering::SeqCst);
 
         // The app icon embedded by build.rs (resource ID 1), else the stock one.
         let icon: HICON = LoadIconW(hinstance, PCWSTR(1 as _))

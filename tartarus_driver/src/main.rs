@@ -102,6 +102,11 @@ static LOG_SENDER: OnceLock<std::sync::mpsc::Sender<String>> = OnceLock::new();
 
 fn init_log_file() {
     let path = log_path();
+    // After an automatic reconnect (tray --after <pid>), keep the previous
+    // run's log: it says why the reconnect happened.
+    if std::env::args().any(|a| a == "--after") {
+        let _ = std::fs::copy(&path, path.with_file_name("run-before-restart.log"));
+    }
     // `logs/` is gitignored and not part of a fresh clone/release download
     // (see .gitignore), so it may not exist yet; File::create alone would
     // fail since it never creates missing parent directories.
@@ -312,6 +317,18 @@ const LAYER2_TEST_KEYMAP: [VIRTUAL_KEY; NUM_KEYS] = [
 // noticed almost immediately, well within the few seconds Windows grants a
 // console handler to actually exit.
 static SHUTDOWN_REQUESTED: AtomicBool = AtomicBool::new(false);
+
+// Set when the keypad's connection is lost (Windows resets USB devices on
+// sleep/wake, or it was unplugged). The main loop then ends like a shutdown,
+// and tray mode starts a fresh copy of itself that waits for the keypad and
+// sets everything up again (WinUSB claims, the analog unlock, lighting).
+pub(crate) static RESTART_REQUESTED: AtomicBool = AtomicBool::new(false);
+
+pub(crate) fn request_restart(reason: &str) {
+    if !RESTART_REQUESTED.swap(true, Ordering::SeqCst) {
+        println!("Reconnecting to the keypad: {reason}.");
+    }
+}
 
 unsafe extern "system" fn console_ctrl_handler(_ctrl_type: u32) -> BOOL {
     SHUTDOWN_REQUESTED.store(true, Ordering::SeqCst);
@@ -689,18 +706,60 @@ fn run_tray_mode() {
         let _ = FreeConsole();
     }
 
+    // Started by an automatic reconnect: wait for the old copy to finish
+    // exiting, so the keypad, the WinUSB interfaces and the settings port
+    // are free before this one claims them.
+    // After sleep, the old copy can take many seconds to exit: Windows only
+    // lets it go once its I/O on the dead USB connections has been torn down.
+    let args: Vec<String> = std::env::args().collect();
+    let after_pid = args
+        .iter()
+        .position(|a| a == "--after")
+        .and_then(|i| args.get(i + 1))
+        .and_then(|p| p.parse::<u32>().ok());
+    if let Some(pid) = after_pid {
+        println!("Restarted to reconnect the keypad; waiting for the previous copy (pid {pid}) to exit...");
+        unsafe {
+            use windows::Win32::System::Threading::{OpenProcess, WaitForSingleObject, PROCESS_SYNCHRONIZE};
+            if let Ok(h) = OpenProcess(PROCESS_SYNCHRONIZE, false, pid) {
+                let _ = WaitForSingleObject(h, 60_000);
+                let _ = windows::Win32::Foundation::CloseHandle(h);
+            }
+        }
+    }
+
     // Only one tray driver at a time: a second copy would fight the first
     // for the keypad and send every key twice. The mutex handle is leaked on
-    // purpose so it lives as long as this process.
-    unsafe {
-        use windows::Win32::Foundation::{GetLastError, ERROR_ALREADY_EXISTS};
-        use windows::Win32::System::Threading::CreateMutexW;
-        let handle = CreateMutexW(None, true, windows::core::w!("Local\\TartarusDriverTray"));
-        if handle.is_ok() && GetLastError() == ERROR_ALREADY_EXISTS {
+    // purpose so it lives as long as this process. A restarted copy keeps
+    // trying for a minute, in case the old one is still on its way out.
+    let give_up = Instant::now() + Duration::from_secs(if after_pid.is_some() { 60 } else { 0 });
+    loop {
+        let taken = unsafe {
+            use windows::Win32::Foundation::{CloseHandle, GetLastError, ERROR_ALREADY_EXISTS};
+            use windows::Win32::System::Threading::CreateMutexW;
+            match CreateMutexW(None, true, windows::core::w!("Local\\TartarusDriverTray")) {
+                Ok(h) if GetLastError() == ERROR_ALREADY_EXISTS => {
+                    let _ = CloseHandle(h);
+                    false
+                }
+                // Never closed: the handle holds the lock until exit.
+                Ok(_) => true,
+                Err(_) => true,
+            }
+        };
+        if taken {
+            break;
+        }
+        if Instant::now() >= give_up {
             println!("tartarus_driver is already running; this copy exits.");
+            // Let the log thread write that line before the process ends.
+            std::thread::sleep(Duration::from_millis(300));
             return;
         }
-        std::mem::forget(handle);
+        std::thread::sleep(Duration::from_millis(500));
+    }
+    if after_pid.is_some() {
+        println!("Previous copy has exited; reconnecting.");
     }
 
     std::thread::spawn(configui::run_configui_server);
@@ -730,7 +789,43 @@ fn run_tray_mode() {
         std::thread::sleep(Duration::from_secs(2));
     }
 
+    // A wake-from-sleep while still waiting for the keypad needs no restart:
+    // everything below is opened fresh anyway.
+    RESTART_REQUESTED.store(false, Ordering::SeqCst);
     run_driver(true, 0);
+
+    if RESTART_REQUESTED.load(Ordering::SeqCst) && !SHUTDOWN_REQUESTED.load(Ordering::SeqCst) {
+        tray::remove_icon();
+        match std::env::current_exe() {
+            Ok(exe) => {
+                use std::os::windows::process::CommandExt;
+                const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+                let spawned = std::process::Command::new(exe)
+                    .args(["tray", "--after", &std::process::id().to_string()])
+                    .current_dir(app_root())
+                    .creation_flags(CREATE_NO_WINDOW)
+                    // This process has no console, so its standard handles
+                    // may be invalid; passing them on makes the spawn fail.
+                    .stdin(std::process::Stdio::null())
+                    .stdout(std::process::Stdio::null())
+                    .stderr(std::process::Stdio::null())
+                    .spawn();
+                if let Err(e) = spawned {
+                    eprintln!("Couldn't restart the driver: {e}. Start it again from the Start menu.");
+                }
+            }
+            Err(e) => eprintln!("Couldn't restart the driver: {e}. Start it again from the Start menu."),
+        }
+        // Give the log thread a moment, then end at once. A normal exit runs
+        // every library's shutdown code, which can hang on the keypad's dead
+        // USB handles after sleep and keep the new copy waiting.
+        std::thread::sleep(Duration::from_millis(200));
+        unsafe {
+            use windows::Win32::System::Threading::{GetCurrentProcess, TerminateProcess};
+            let _ = TerminateProcess(GetCurrentProcess(), 0);
+        }
+        std::process::exit(0);
+    }
 }
 
 // The actual analog-key-read + hysteresis + SendInput driver loop, shared by
@@ -821,7 +916,14 @@ fn run_driver(run_forever: bool, duration_secs: u64) {
     let deadline = Duration::from_secs(duration_secs);
     let mut buf = [0u8; 64];
 
-    while !SHUTDOWN_REQUESTED.load(Ordering::SeqCst) && (run_forever || start.elapsed() < deadline) {
+    // Last time any analog interface answered a read (with data or "nothing
+    // new"). Reads only fail like this once the device is gone.
+    let mut last_alive = Instant::now();
+
+    while !SHUTDOWN_REQUESTED.load(Ordering::SeqCst)
+        && !RESTART_REQUESTED.load(Ordering::SeqCst)
+        && (run_forever || start.elapsed() < deadline)
+    {
         // v1.0.6 hot-reload: check config.toml's mtime at most once/sec (a
         // stat() syscall on every 500us tick would be wasteful; ~1s is
         // still plenty responsive for "saved via configui or a text
@@ -893,14 +995,21 @@ fn run_driver(run_forever: bool, duration_secs: u64) {
         }
         layer_prev = layer;
 
+        let mut any_alive = false;
         for (_interface, device) in &devices {
             if let Ok(len) = device.read(&mut buf) {
+                any_alive = true;
                 if len < 1 + NUM_KEYS || buf[0] != ANALOG_REPORT_ID {
                     continue;
                 }
                 let depths: [u8; NUM_KEYS] = buf[1..1 + NUM_KEYS].try_into().unwrap();
                 process_key_depths(&depths, layer, &mut pressed_vk, start);
             }
+        }
+        if any_alive {
+            last_alive = Instant::now();
+        } else if run_forever && last_alive.elapsed() > Duration::from_secs(3) {
+            request_restart("the keypad stopped responding (sleep, or unplugged)");
         }
         std::thread::sleep(Duration::from_micros(500));
     }

@@ -142,10 +142,8 @@ fn read_loop<S>(iface: nusb::Interface, ep: u8, mut state: S, handle: fn(&mut S,
                     eprintln!("[winusb] read error on endpoint {ep:#04x}: {e:?}");
                 }
                 if consecutive_errors > 50 {
-                    eprintln!(
-                        "[winusb] endpoint {ep:#04x} keeps failing (keypad unplugged?) — restart \
-                         tartarus_driver after reconnecting it"
-                    );
+                    eprintln!("[winusb] endpoint {ep:#04x} keeps failing (sleep/wake or unplugged)");
+                    crate::request_restart("the D-pad/wheel connection was lost");
                     return;
                 }
                 std::thread::sleep(Duration::from_millis(100));
