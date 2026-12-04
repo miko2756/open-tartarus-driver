@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #111216; --panel: #1b1c22; --panel-2: #22232b; --line: #2c2e38; --line-2: #3a3c48;
+    --text: #e8e9ee; --muted: #9a9cab; --faint: #6b6d7c; --accent: #3ddc97; --accent-ink: #07130d;
+    --warn: #f5b84a; --err: #ff6b6b;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: var(--bg); color: var(--text); user-select: none; overflow: hidden;
+    font: 14px/1.5 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+    display: flex; flex-direction: column;
+  }
+  header { display: flex; align-items: center; gap: 14px; padding: 22px 28px 18px; border-bottom: 1px solid var(--line); background: #16171c; }
+  header h1 { margin: 0; font-size: 19px; font-weight: 600; }
+  header .sub { color: var(--muted); font-size: 12.5px; }
+  main { flex: 1; padding: 22px 28px; overflow-y: auto; }
+  footer { display: flex; justify-content: flex-end; gap: 10px; padding: 14px 28px; border-top: 1px solid var(--line); background: #16171c; }
+  .btn { border: 1px solid var(--line-2); background: var(--panel-2); color: var(--text); border-radius: 8px; padding: 8px 20px; font: 600 13px "Segoe UI", sans-serif; cursor: pointer; }
+  .btn:hover { border-color: var(--faint); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+  .btn.primary:hover { filter: brightness(1.08); }
+  .btn.danger { background: var(--err); border-color: var(--err); color: #1a0606; }
+  .btn:disabled { opacity: 0.45; cursor: default; filter: none; }
+  p { margin: 0 0 12px; }
+  .muted { color: var(--muted); }
+  .where { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 9px 12px; font: 12.5px "Cascadia Mono", Consolas, monospace; color: var(--muted); margin-bottom: 16px; word-break: break-all; user-select: text; }
+  .opt { display: flex; gap: 12px; align-items: flex-start; padding: 11px 13px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); margin-bottom: 8px; cursor: pointer; }
+  .opt:hover { border-color: var(--line-2); }
+  .opt input { width: 17px; height: 17px; margin: 2px 0 0; accent-color: var(--accent); flex: none; cursor: pointer; }
+  .opt b { display: block; font-weight: 600; }
+  .opt span { color: var(--muted); font-size: 12.5px; }
+  .note { color: var(--muted); font-size: 12.5px; margin-top: 14px; }
+  .note.warn { color: var(--warn); }
+  .notice {
+    display: flex; gap: 11px; align-items: flex-start; margin-bottom: 16px; padding: 11px 13px;
+    border: 1px solid rgba(245, 184, 74, 0.45); background: rgba(245, 184, 74, 0.09); border-radius: 10px;
+  }
+  .notice .ic { flex: none; width: 20px; height: 20px; border-radius: 50%; background: var(--warn); color: #201400; display: grid; place-items: center; font-weight: 800; font-size: 12px; margin-top: 1px; }
+  .notice b { display: block; color: var(--warn); }
+  .notice span { color: var(--muted); font-size: 12.5px; }
+  ol.steps { list-style: none; margin: 0; padding: 0; }
+  ol.steps li { display: flex; gap: 11px; padding: 6px 0; align-items: flex-start; }
+  ol.steps li .ic { flex: none; width: 18px; height: 18px; margin-top: 1px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 800; }
+  li.run .ic { border: 2px solid var(--line-2); border-top-color: var(--accent); animation: spin .8s linear infinite; }
+  li.ok .ic { background: var(--accent); color: var(--accent-ink); }
+  li.warn .ic { background: var(--warn); color: #201400; }
+  li.err .ic { background: var(--err); color: #1a0606; }
+  li.warn .tx { color: var(--warn); }
+  li.err .tx { color: var(--err); }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .big { font-size: 17px; font-weight: 600; margin-bottom: 6px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<header>
+  <svg width="38" height="38" viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="1" width="22" height="22" rx="6" fill="none" stroke="#3ddc97" stroke-width="2"/><rect x="6" y="6" width="4" height="4" rx="1" fill="#3ddc97"/><rect x="11" y="5" width="4" height="4" rx="1" fill="#3ddc97"/><rect x="6" y="12" width="4" height="4" rx="1" fill="#6b6d7c"/><rect x="11" y="11" width="4" height="4" rx="1" fill="#6b6d7c"/><rect x="16" y="12" width="3" height="4" rx="1" fill="#6b6d7c"/></svg>
+  <div>
+    <h1 id="title"></h1>
+    <div class="sub" id="subtitle"></div>
+  </div>
+</header>
+<main id="main"></main>
+<footer id="footer"></footer>
+
+<script>
+'use strict';
+const S = window.SETUP;
+const $ = s => document.querySelector(s);
+let busy = false, done = false, finalOk = true, warned = false;
+
+function el(tag, props = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (k === 'class') e.className = v;
+    else if (k === 'text') e.textContent = v;
+    else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else if (v !== false && v != null) e.setAttribute(k, v === true ? '' : v);
+  }
+  for (const c of kids.flat()) if (c != null) e.append(typeof c === 'string' ? document.createTextNode(c) : c);
+  return e;
+}
+const send = obj => window.ipc.postMessage(JSON.stringify(obj));
+function option(id, title, sub, checked) {
+  return el('label', { class: 'opt' }, el('input', { type: 'checkbox', id, checked }), el('div', {}, el('b', { text: title }), el('span', { text: sub })));
+}
+function page(main, buttons) {
+  $('#main').replaceChildren(...main);
+  $('#footer').replaceChildren(...buttons);
+}
+
+// ------------------------------------------------------------ install
+function installPage() {
+  $('#title').textContent = 'Install Tartarus Pro Driver';
+  $('#subtitle').textContent = 'Version ' + S.version;
+  const update = S.installed;
+  page([
+    el('div', { class: 'notice' }, el('span', { class: 'ic', text: '!' }), el('div', {},
+      el('b', { text: 'Please plug in your Tartarus Pro before installing.' }),
+      el('span', { text: 'The installer sets up the D-pad, thumb button and scroll wheel, and it can only do that while the keypad is connected.' }))),
+    el('p', { text: update
+      ? (S.installed === S.version ? `Version ${S.version} is already installed. This reinstalls it.` : `Version ${S.installed} is installed. This updates it to ${S.version}.`)
+        + (S.hasConfig ? ' Your key binds and presets are kept.' : '')
+      : 'This installs the Tartarus Pro driver and the Tartarus Settings app for your Windows account.' }),
+    el('div', { class: 'muted', style: 'font-size:12.5px;margin-bottom:6px', text: 'Install location' }),
+    el('div', { class: 'where', text: S.dest }),
+    option('o-startup', 'Start the driver when I sign in to Windows', 'Recommended. Without it, the keypad only works after you start the driver from the Start menu.', S.startup),
+    option('o-desktop', 'Put a Tartarus Settings shortcut on the desktop', 'It is always added to the Start menu.', true),
+    el('p', { class: 'note', text: 'If Razer Synapse is running, quit it, or keys may type twice. Windows will ask for permission once to set up the D-pad and scroll wheel.' }),
+  ], [
+    el('button', { class: 'btn', onclick: () => send({ cmd: 'close' }) }, 'Cancel'),
+    el('button', { class: 'btn primary', id: 'go', onclick: () => {
+      busy = true;
+      send({ cmd: 'install', startup: $('#o-startup').checked, desktop: $('#o-desktop').checked });
+      progressPage('Installing…');
+    } }, update ? 'Update' : 'Install'),
+  ]);
+  $('#go').focus();
+}
+
+// ------------------------------------------------------------ uninstall
+function uninstallPage() {
+  $('#title').textContent = 'Uninstall Tartarus Pro Driver';
+  $('#subtitle').textContent = S.installed ? 'Version ' + S.installed : '';
+  page([
+    el('p', { text: 'This removes the driver, the Tartarus Settings app and their shortcuts, and gives the D-pad and scroll wheel back to Windows\' normal drivers.' }),
+    el('div', { class: 'where', text: S.dest }),
+    option('o-keep', 'Keep my key binds and presets', 'They stay in the install folder, so installing again brings them back.', true),
+    el('p', { class: 'note', text: 'Windows may ask for permission to restore the D-pad and wheel drivers.' }),
+  ], [
+    el('button', { class: 'btn', onclick: () => send({ cmd: 'close' }) }, 'Cancel'),
+    el('button', { class: 'btn danger', id: 'go', onclick: () => {
+      busy = true;
+      send({ cmd: 'uninstall', keep: $('#o-keep').checked });
+      progressPage('Uninstalling…');
+    } }, 'Uninstall'),
+  ]);
+}
+
+// ------------------------------------------------------------ progress
+function progressPage(heading) {
+  page([el('div', { class: 'big', id: 'heading', text: heading }), el('ol', { class: 'steps', id: 'steps' })],
+    [el('button', { class: 'btn primary', disabled: true }, 'Working…')]);
+}
+function step(status, text) {
+  const list = $('#steps');
+  const last = list.lastElementChild;
+  if (last && last.classList.contains('run')) last.remove();
+  if (status === 'warn') warned = true;
+  const ic = { ok: '✓', warn: '!', err: '×', run: '' }[status];
+  list.append(el('li', { class: status }, el('span', { class: 'ic', text: ic }), el('span', { class: 'tx', text })));
+  $('#main').scrollTop = 1e6;
+}
+function finished(ok, error) {
+  busy = false; done = true; finalOk = ok;
+  const last = $('#steps').lastElementChild;
+  if (last && last.classList.contains('run')) last.remove();
+  if (!ok) step('err', error);
+  const install = S.mode === 'install';
+  $('#heading').textContent = !ok ? (install ? 'Installation failed' : 'Uninstall failed')
+    : install ? (warned ? 'Installed, with a note' : 'Installed') : 'Uninstalled';
+  const buttons = [];
+  if (ok && install) {
+    const box = el('label', { class: 'opt', style: 'margin-top:14px' }, el('input', { type: 'checkbox', id: 'o-open', checked: true }),
+      el('div', {}, el('b', { text: 'Open Tartarus Settings now' })));
+    $('#main').append(box);
+  }
+  buttons.push(el('button', { class: 'btn primary', id: 'finish', onclick: () => {
+    if (ok && install && $('#o-open').checked) send({ cmd: 'open' }); else send({ cmd: 'close' });
+  } }, ok ? 'Finish' : 'Close'));
+  $('#footer').replaceChildren(...buttons);
+  $('#finish').focus();
+}
+window.requestClose = () => { if (!busy) send({ cmd: 'close' }); };
+
+(S.mode === 'uninstall' ? uninstallPage : installPage)();
+</script>
+</body>
+</html>

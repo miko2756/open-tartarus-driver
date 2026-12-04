@@ -7,6 +7,15 @@
 <a name="english"></a>
 ## English
 
+### v1.0.11 (fork)
+
+- **Added**: A real Windows installer, `TartarusDriver-Setup-1.0.11.exe`: one file with everything inside. A setup wizard installs for your account (no admin needed, except Windows' one-time prompt for the D-pad/wheel WinUSB setup), with options to **start the driver when you sign in to Windows** and to add a desktop shortcut. Running it again updates in place and keeps your key binds and presets.
+- **Added**: Uninstall from Settings › Apps (or the Start menu). It restores the D-pad and wheel's normal Windows drivers and can keep your key binds and presets. `--silent` installs and `--uninstall --silent [--purge]` uninstalls without a window.
+- **Changed**: Start at sign-in uses the registry Run key instead of a Startup-folder shortcut (the installer removes the old shortcut). The zip with `Install.bat` is replaced by the exe.
+- **Changed**: No key binds are bundled anymore: a fresh install starts from the driver's defaults. Use preset import/export to carry binds between PCs.
+- **Fixed**: Started at sign-in before the keypad is plugged in (or ready), the driver now waits for it instead of quitting.
+- **Fixed**: Quit in the tray menu always closes the driver, even if it's stuck starting up.
+
 ### v1.0.10 (fork)
 
 - **Added**: Presets. A Preset pulldown in the settings app switches between saved setups; switching applies it to the keypad right away. The ⋯ menu has New, Rename, Delete, Import and Export. Presets are stored in the `presets` folder next to `config.toml`.

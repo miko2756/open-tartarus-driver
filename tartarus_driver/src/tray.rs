@@ -68,6 +68,13 @@ unsafe extern "system" fn wnd_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam:
                 IDM_QUIT => {
                     println!("[tray] Quit selected; shutting down.");
                     SHUTDOWN_REQUESTED.store(true, Ordering::SeqCst);
+                    // The main loop normally exits within milliseconds. If the
+                    // driver is stuck elsewhere (still starting up, waiting on
+                    // the device), end the process anyway so Quit always works.
+                    std::thread::spawn(|| {
+                        std::thread::sleep(std::time::Duration::from_secs(3));
+                        std::process::exit(0);
+                    });
                     unsafe {
                         let _ = DestroyWindow(hwnd);
                     }

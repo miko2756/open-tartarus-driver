@@ -706,6 +706,30 @@ fn run_tray_mode() {
     std::thread::spawn(configui::run_configui_server);
     tray::spawn_tray_icon_thread();
 
+    // Started at sign-in, the keypad may not be plugged in (or ready) yet:
+    // wait for it instead of exiting. The tray icon and settings page stay
+    // available meanwhile.
+    let mut announced = false;
+    loop {
+        if let Ok(api) = HidApi::new()
+            && !analog_device_infos(&api).is_empty()
+        {
+            break;
+        }
+        if SHUTDOWN_REQUESTED.load(std::sync::atomic::Ordering::SeqCst) {
+            return;
+        }
+        if !announced {
+            println!("Waiting for the Tartarus Pro to be plugged in...");
+            announced = true;
+        }
+        std::thread::sleep(Duration::from_secs(2));
+    }
+    if announced {
+        // Give Windows a moment to finish setting up all of its interfaces.
+        std::thread::sleep(Duration::from_secs(2));
+    }
+
     run_driver(true, 0);
 }
 

@@ -1,12 +1,14 @@
-# Building the setup zip
+# Building the installer
 
-This folder mirrors the layout of `TartarusDriver-Setup.zip`. To make the zip, add to `files/`:
+```powershell
+powershell -ExecutionPolicy Bypass -File installeruild-setup.ps1
+```
 
-- `tartarus_driver.exe` (`cargo build --release` in `tartarus_driver/`)
-- `tartarus_settings.exe` (`cargo build --release` in `tartarus_settings/`): the settings window
-- `config.toml` (the key binds to install), `config.example.toml`, `run-tray.bat`, `LICENSE`, `README.md`, `USAGE.md`, `CHANGELOG.md`
-- `source/` (a copy of `tartarus_driver/` and `tartarus_settings/` source, for the GPL)
+This builds `tartarus_driver` and `tartarus_settings`, copies them plus the
+docs and `installer/files/winusb/` into `tartarus_setup/payload/`, then builds
+`tartarus_setup`, which embeds every payload file. The result is
+`dist/TartarusDriver-Setup-<version>.exe`: a single exe with the setup wizard,
+start-at-sign-in option, Settings > Apps entry and uninstaller.
 
-`files/winusb/` (the WinUSB INF plus `setup-winusb.ps1` / `remove-winusb.ps1`) is already here.
-
-Then zip the contents of this folder (minus this file). Users unzip it and run `Install.bat`.
+No `config.toml` is bundled: a fresh install uses the driver's built-in
+defaults, and an existing install keeps its key binds and presets.

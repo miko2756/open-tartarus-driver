@@ -35,3 +35,5 @@ interception.dll
 
 /tartarus_settings/target
 /presets
+/tartarus_setup/target
+/tartarus_setup/payload
