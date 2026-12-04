@@ -99,7 +99,7 @@ fn effect_name(effect: &Effect) -> &'static str {
 /// troubleshooting table tells users to grep for (currently the "lighting
 /// effect"/"lighting brightness" call sites — both start with "lighting",
 /// matching USAGE.md's `WARNING: failed to send lighting ...`).
-fn send_control_command(ctrl: &hidapi::HidDevice, cmd: [u8; 91], what: &str, on_success: impl FnOnce() -> String) {
+fn send_control_command(ctrl: &crate::ControlChannel, cmd: [u8; 91], what: &str, on_success: impl FnOnce() -> String) {
     match ctrl.send_feature_report(&cmd) {
         Ok(()) => println!("{}", on_success()),
         Err(e) => eprintln!("WARNING: failed to send {what} command: {e}"),
@@ -111,7 +111,7 @@ fn send_control_command(ctrl: &hidapi::HidDevice, cmd: [u8; 91], what: &str, on_
 /// command, using the same already-open control-device handle. Failures are
 /// logged but non-fatal — a lighting command failing has no bearing on the
 /// analog keys, D-pad, or Hypershift, all of which keep working normally.
-pub fn apply(ctrl: &hidapi::HidDevice, lighting: &LightingConfig) {
+pub fn apply(ctrl: &crate::ControlChannel, lighting: &LightingConfig) {
     let args = effect_args(&lighting.effect);
     let cmd = crate::build_razer_cmd(LIGHTING_TXN, CLASS_MATRIX, CMD_SET_EFFECT, &args);
     send_control_command(ctrl, cmd, "lighting effect", || {
@@ -200,7 +200,7 @@ pub struct LayerIndicatorConfig {
 /// the startup unlock/effect commands. Failures are logged but non-fatal —
 /// exactly like the main lighting effect, this has no bearing on analog
 /// keys, D-pad, or Hypershift itself continuing to work correctly.
-pub fn set_layer_indicator(ctrl: &hidapi::HidDevice, color: &ProfileLedColor, on: bool) {
+pub fn set_layer_indicator(ctrl: &crate::ControlChannel, color: &ProfileLedColor, on: bool) {
     let args = [ARG_NOSTORE, color.led_id(), on as u8];
     let cmd = crate::build_razer_cmd(LAYER_INDICATOR_TXN, CLASS_STANDARD_LED, CMD_SET_LED_STATE, &args);
     send_control_command(ctrl, cmd, "layer indicator LED", || {

@@ -1,0 +1,42 @@
+; Binds Microsoft's inbox WinUSB driver to two interfaces of the Razer
+; Tartarus Pro (VID 1532, PID 0244) so tartarus_driver can read them
+; directly instead of through the Interception kernel filter:
+;   MI_00 - boot keyboard: D-pad arrows and the Hyper Response thumb button
+;   MI_02 - mouse: scroll wheel, wheel click, and Razer's control channel
+; Interface 1 (analog keys) is left on the normal HID driver.
+; No driver binaries ship with this package: it only references winusb.sys.
+
+[Version]
+Signature   = "$Windows NT$"
+Class       = USBDevice
+ClassGUID   = {88BAE032-5A81-49f0-BC3D-A4FF138216D6}
+Provider    = %ProviderName%
+CatalogFile = tartarus_winusb.cat
+DriverVer   = 12/04/2026,1.0.0.0
+PnpLockdown = 1
+
+[Manufacturer]
+%ProviderName% = TartarusDevices,NTamd64
+
+[TartarusDevices.NTamd64]
+%DeviceName0% = WinUsb_Install, USB\VID_1532&PID_0244&MI_00
+%DeviceName2% = WinUsb_Install, USB\VID_1532&PID_0244&MI_02
+
+[WinUsb_Install]
+Include = winusb.inf
+Needs   = WINUSB.NT
+
+[WinUsb_Install.Services]
+Include = winusb.inf
+Needs   = WINUSB.NT.Services
+
+[WinUsb_Install.HW]
+AddReg = WinUsb_AddReg
+
+[WinUsb_AddReg]
+HKR,,DeviceInterfaceGUIDs,0x10000,"{8C1F3B2E-6D0A-4F4E-9B7A-3E2D1C0B5A94}"
+
+[Strings]
+ProviderName = "open-tartarus-driver"
+DeviceName0  = "Tartarus Pro D-pad + thumb (WinUSB)"
+DeviceName2  = "Tartarus Pro wheel + control (WinUSB)"

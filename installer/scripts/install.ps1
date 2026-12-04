@@ -1,4 +1,4 @@
-# Tartarus Pro driver installer (per-user; only the Interception step needs admin).
+# Tartarus Pro driver installer (per-user; only the WinUSB step needs admin).
 param([switch]$ResetConfig)
 $ErrorActionPreference = 'Stop'
 
@@ -37,21 +37,38 @@ if ($ResetConfig -or -not (Test-Path $cfg)) {
     Say "Kept your existing key binds (config.toml)." DarkGray
 }
 
-# 3. Interception kernel driver (D-pad / wheel / wheel-click remap). Needs admin + reboot.
+# 3. WinUSB for the D-pad/thumb (interface 0) and wheel (interface 2), so the
+#    driver can remap them without any third-party kernel driver. Needs admin
+#    once; no restart. Interface 1 (analog keys) keeps the normal HID driver.
 $needReboot = $false
+function Get-InterfaceService($mi) {
+    $dev = Get-PnpDevice -PresentOnly -ErrorAction SilentlyContinue |
+        Where-Object { $_.InstanceId -like "USB\VID_1532&PID_0244&MI_$mi\*" } | Select-Object -First 1
+    if (-not $dev) { return $null }
+    (Get-PnpDeviceProperty -InstanceId $dev.InstanceId -KeyName DEVPKEY_Device_Service).Data
+}
+$svc0 = Get-InterfaceService '00'; $svc2 = Get-InterfaceService '02'
+if ($null -eq $svc0 -or $null -eq $svc2) {
+    Say "`nTartarus Pro not found. Plug it in and run Install.bat again to set up the D-pad and wheel." Yellow
+} elseif ($svc0 -eq 'WINUSB' -and $svc2 -eq 'WINUSB') {
+    Say "D-pad/wheel (WinUSB): already set up." DarkGray
+} else {
+    Say "`nSetting up the D-pad and wheel (Microsoft WinUSB driver). Windows will ask for administrator permission - click Yes." Yellow
+    $log = Join-Path $env:TEMP 'tartarus-winusb-setup.log'
+    $p = Start-Process powershell.exe -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$dest\winusb\setup-winusb.ps1`" -LogPath `"$log`"" -Verb RunAs -Wait -PassThru -WindowStyle Hidden
+    if ($p.ExitCode -eq 0) {
+        Say "D-pad and wheel set up." Green
+    } else {
+        Say "D-pad/wheel setup failed or was cancelled (details: $log). The 20 keys still work; the D-pad and wheel keep their normal behavior." Red
+    }
+}
+
+# Interception (the original project's kernel filter) is no longer used, and
+# kernel-level anti-cheat flags it.
 $filters = (Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Class\{4D36E96B-E325-11CE-BFC1-08002BE10318}' -ErrorAction SilentlyContinue).UpperFilters
 if ($filters -contains 'keyboard') {
-    Say "Interception driver: already installed." DarkGray
-} else {
-    Say "`nInstalling the Interception driver. Windows will ask for administrator permission - click Yes." Yellow
-    $installer = Join-Path $dest 'interception\install-interception.exe'
-    $p = Start-Process $installer -ArgumentList '/install' -Verb RunAs -Wait -PassThru -WindowStyle Hidden
-    if ($p.ExitCode -eq 0) {
-        Say "Interception installed. A restart is needed before the D-pad and wheel settings work." Green
-        $needReboot = $true
-    } else {
-        Say "Interception install failed or was cancelled (code $($p.ExitCode)). Keys still work; D-pad/wheel remap won't." Red
-    }
+    Say "`nNote: the Interception driver is installed on this PC. This version doesn't need it, and anti-cheat may flag it." Yellow
+    Say "Remove it with its own installer: install-interception.exe /uninstall (as administrator), then restart." Yellow
 }
 
 # 4. Shortcuts: start at sign-in, plus Start menu entries.

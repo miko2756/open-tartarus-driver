@@ -7,6 +7,14 @@
 <a name="english"></a>
 ## English
 
+### v1.0.8-winusb (fork)
+
+- **Changed**: the D-pad, Hyper Response thumb button, scroll wheel and wheel click are now read through Microsoft's inbox WinUSB driver instead of the Interception kernel filter, which kernel-level anti-cheat flags. `installer/files/winusb/setup-winusb.ps1` binds WinUSB to the keypad's interfaces 0 and 2 (interface 1, the analog keys, keeps the HID driver); `remove-winusb.ps1` undoes it. Razer's control channel (analog unlock, lighting) goes over WinUSB control transfers when interface 2 isn't HID.
+- **Removed**: Interception support, the `interception` crate, and the global Alt hook fallback, which blocked Alt on every keyboard. Without WinUSB set up, the D-pad/thumb/wheel simply keep their normal Windows behavior.
+- **Added**: software key auto-repeat. Keys sent with SendInput never repeat on their own; held keys now repeat after the Windows repeat delay at the Windows repeat rate. Shortcuts repeat only their base key; modifiers don't repeat.
+- **Changed**: the installer sets up WinUSB (admin prompt, no restart) instead of installing Interception; the uninstaller restores the normal drivers.
+- **Note**: with WinUSB, the D-pad/thumb/wheel only work while tartarus_driver is running.
+
 ### v1.0.7-combo (fork)
 
 - **Added**: shortcut keys. Any key name can take `CTRL+`, `SHIFT+`, `ALT+` and `WIN+` prefixes (e.g. `key14 = "CTRL+SHIFT+Z"`); the modifiers are pressed before the key and released after it.

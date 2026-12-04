@@ -11,6 +11,8 @@
 <a name="english"></a>
 ## English
 
+> **This fork (miko2756)** adds shortcut keys (`CTRL+SHIFT+Z`), a Record button in `configui`, wheel `PASSTHROUGH`/`RIGHT_CLICK`, key auto-repeat, and an installer, and **replaces Interception with Microsoft's WinUSB driver** so no third-party kernel driver is needed (see `CHANGELOG.md`, `installer/README.txt`). Download `TartarusDriver-Setup.zip` from Releases and run `Install.bat`. The "Known limitation" section below describes the original Interception setup, which this fork no longer uses.
+
 **`tartarus_driver`** is a from-scratch Rust driver for the Razer Tartarus Pro (the left-hand analog gaming keypad) that runs on Windows **without Razer Synapse at all** — no background service, no telemetry, no vendor software required.
 
 > **Disclaimer**: This is an independent, community-developed project, not affiliated with, endorsed by, or supported by Razer Inc. "Razer" and "Tartarus" are trademarks of Razer Inc. Provided as-is, with no warranty (see the [License](#license) section).

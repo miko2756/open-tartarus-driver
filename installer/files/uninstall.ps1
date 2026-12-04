@@ -21,14 +21,19 @@ if (Test-Path $cfg) {
     Write-Host "Saved your key binds to $backup"
 }
 
-$filters = (Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Class\{4D36E96B-E325-11CE-BFC1-08002BE10318}' -ErrorAction SilentlyContinue).UpperFilters
-$icpInstaller = Join-Path $dest 'interception\install-interception.exe'
-if (($filters -contains 'keyboard') -and (Test-Path $icpInstaller)) {
-    if ((Read-Host "Also remove the Interception driver? Other remapping tools may use it. (y/N)") -match '^[yY]') {
-        $p = Start-Process $icpInstaller -ArgumentList '/uninstall' -Verb RunAs -Wait -PassThru -WindowStyle Hidden
-        if ($p.ExitCode -eq 0) { Write-Host "Interception removed. Restart your PC to finish." -ForegroundColor Green }
-        else { Write-Host "Interception removal failed or was cancelled." -ForegroundColor Red }
-    }
+# Give the D-pad/wheel interfaces back to Windows' normal keyboard/mouse drivers.
+$removeScript = Join-Path $dest 'winusb\remove-winusb.ps1'
+$onWinUsb = Get-PnpDevice -PresentOnly -ErrorAction SilentlyContinue |
+    Where-Object { $_.InstanceId -like 'USB\VID_1532&PID_0244&MI_0[02]\*' } |
+    Where-Object { (Get-PnpDeviceProperty -InstanceId $_.InstanceId -KeyName DEVPKEY_Device_Service).Data -eq 'WINUSB' }
+$staged = (pnputil /enum-drivers) -match 'tartarus_winusb\.inf'
+if (($onWinUsb -or $staged) -and (Test-Path $removeScript)) {
+    Write-Host "Restoring the D-pad and wheel's normal Windows drivers. Click Yes on the administrator prompt."
+    $tmp = Join-Path $env:TEMP 'tartarus-remove-winusb.ps1'
+    Copy-Item $removeScript $tmp -Force
+    $p = Start-Process powershell.exe -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$tmp`"" -Verb RunAs -Wait -PassThru -WindowStyle Hidden
+    if ($p.ExitCode -eq 0) { Write-Host "D-pad and wheel restored." -ForegroundColor Green }
+    else { Write-Host "Couldn't restore them (cancelled?). Run winusb\remove-winusb.ps1 as administrator later." -ForegroundColor Red }
 }
 
 # Delete the program folder after this script exits (it lives inside it).

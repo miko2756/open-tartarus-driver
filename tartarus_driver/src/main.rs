@@ -12,6 +12,8 @@ mod hypershift;
 mod lighting;
 mod tray;
 mod vkname;
+mod winusb;
+mod repeat;
 use windows::Win32::Foundation::BOOL;
 use windows::Win32::System::Console::{FreeConsole, SetConsoleCtrlHandler};
 use windows::Win32::UI::Input::KeyboardAndMouse::{
@@ -354,6 +356,14 @@ pub(crate) fn send_key(vk: VIRTUAL_KEY, key_up: bool) {
         return;
     }
     let flags = vk.0 & !BASE_MASK;
+    let base = VIRTUAL_KEY(vk.0 & BASE_MASK);
+    // Software auto-repeat (see repeat.rs): SendInput keys never repeat on
+    // their own. Shortcuts repeat only their base key.
+    if key_up {
+        repeat::key_up(base);
+    } else {
+        repeat::key_down(base);
+    }
     if flags == 0 {
         return send_single_key(vk, key_up);
     }
@@ -367,7 +377,6 @@ pub(crate) fn send_key(vk: VIRTUAL_KEY, key_up: bool) {
     .filter(|(f, _)| flags & f != 0)
     .map(|(_, k)| *k)
     .collect();
-    let base = VIRTUAL_KEY(vk.0 & BASE_MASK);
     if key_up {
         send_single_key(base, true);
         for m in mods.iter().rev() {
@@ -379,6 +388,12 @@ pub(crate) fn send_key(vk: VIRTUAL_KEY, key_up: bool) {
         }
         send_single_key(base, false);
     }
+}
+
+/// One auto-repeat key-down (repeat.rs), like a real keyboard's typematic
+/// repeat: another key-down with no key-up in between.
+pub(crate) fn send_repeat(vk: VIRTUAL_KEY) {
+    send_single_key(vk, false);
 }
 
 fn send_single_key(vk: VIRTUAL_KEY, key_up: bool) {
@@ -555,18 +570,36 @@ fn open_analog_devices(api: &HidApi) -> Vec<(i32, hidapi::HidDevice)> {
     devices
 }
 
-fn open_razer_control_device(api: &HidApi) -> Option<hidapi::HidDevice> {
-    let info = api
-        .device_list()
-        .find(|d| d.vendor_id() == VID && d.product_id() == PID && d.usage_page() == 0x0001 && d.usage() == 0x0002)?
-        .clone();
-    match info.open_device(api) {
-        Ok(d) => Some(d),
-        Err(e) => {
-            eprintln!("[razer] Interface 2 (Razer Control Device) open failed: {e}");
-            None
+// Interface 2's control channel (analog unlock, lighting). Normally an HID
+// feature report; when interface 2 is bound to WinUSB (installer/winusb) the
+// HID collection no longer exists and the same report goes out as a WinUSB
+// control transfer instead.
+pub(crate) enum ControlChannel {
+    Hid(hidapi::HidDevice),
+    WinUsb(&'static winusb::WinUsbDevice),
+}
+
+impl ControlChannel {
+    pub(crate) fn send_feature_report(&self, data: &[u8]) -> Result<(), String> {
+        match self {
+            ControlChannel::Hid(d) => d.send_feature_report(data).map_err(|e| e.to_string()),
+            ControlChannel::WinUsb(d) => d.send_feature_report(data),
         }
     }
+}
+
+fn open_razer_control_device(api: &HidApi) -> Option<ControlChannel> {
+    let info = api
+        .device_list()
+        .find(|d| d.vendor_id() == VID && d.product_id() == PID && d.usage_page() == 0x0001 && d.usage() == 0x0002)
+        .cloned();
+    if let Some(info) = info {
+        match info.open_device(api) {
+            Ok(d) => return Some(ControlChannel::Hid(d)),
+            Err(e) => eprintln!("[razer] Interface 2 (Razer Control Device) open failed: {e}"),
+        }
+    }
+    winusb::device().map(ControlChannel::WinUsb)
 }
 
 // Build an arbitrary razer_report (91 bytes incl. leading report-ID 0 byte).
@@ -722,17 +755,16 @@ fn run_driver(run_forever: bool, duration_secs: u64) {
         );
     }
 
-    // D-pad / wheel / middle-click remap via the Interception kernel driver
-    // (see the module doc comment in dpad.rs for the full design, and
-    // README.md "既知の制約" for driver install steps). Phase 3 (docs/DESIGN.md
-    // §6②) Hypershift trigger detection now lives INSIDE this too (as of
-    // 2026-07-21 — see handle_interception_keyboard in dpad.rs): the old
-    // unconditional hook-based approach blocked Alt on every keyboard, not
-    // just the Tartarus's, breaking real Alt+Tab while the driver ran.
-    // dpad::run_interception_thread only falls back to
-    // hypershift::spawn_hypershift_hook_thread() itself, internally, if
-    // Interception isn't installed/running.
-    dpad::spawn_interception_thread();
+    // D-pad / thumb / wheel remapping goes through WinUSB only (see
+    // winusb.rs). The Interception kernel filter is deliberately never used:
+    // kernel-level anti-cheat flags it. Without WinUSB set up, those inputs
+    // simply stay as Windows' normal arrows / Alt / wheel and nothing hooks
+    // or blocks the user's real keyboard.
+    if !winusb::spawn_input_threads() {
+        eprintln!(
+            "WARNING: WinUSB isn't set up for the keypad, so the D-pad, thumb button and wheel keep their normal Windows behavior (no remapping). Run installer/winusb/setup-winusb.ps1 as administrator to enable it."
+        );
+    }
 
     // NOTE: reading these HidDevice handles from a *different* thread than the
     // one that opened them silently returned zero reports in testing on
