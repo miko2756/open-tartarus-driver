@@ -355,7 +355,7 @@ dependencies = [
 
 [[package]]
 name = "tartarus_driver"
-version = "1.0.9"
+version = "1.0.10"
 dependencies = [
  "futures-lite",
  "hidapi",

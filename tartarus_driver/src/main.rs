@@ -14,6 +14,7 @@ mod tray;
 mod vkname;
 mod winusb;
 mod repeat;
+mod presets;
 use windows::Win32::Foundation::BOOL;
 use windows::Win32::System::Console::{FreeConsole, SetConsoleCtrlHandler};
 use windows::Win32::UI::Input::KeyboardAndMouse::{
@@ -686,6 +687,20 @@ fn main() {
 fn run_tray_mode() {
     unsafe {
         let _ = FreeConsole();
+    }
+
+    // Only one tray driver at a time: a second copy would fight the first
+    // for the keypad and send every key twice. The mutex handle is leaked on
+    // purpose so it lives as long as this process.
+    unsafe {
+        use windows::Win32::Foundation::{GetLastError, ERROR_ALREADY_EXISTS};
+        use windows::Win32::System::Threading::CreateMutexW;
+        let handle = CreateMutexW(None, true, windows::core::w!("Local\\TartarusDriverTray"));
+        if handle.is_ok() && GetLastError() == ERROR_ALREADY_EXISTS {
+            println!("tartarus_driver is already running; this copy exits.");
+            return;
+        }
+        std::mem::forget(handle);
     }
 
     std::thread::spawn(configui::run_configui_server);

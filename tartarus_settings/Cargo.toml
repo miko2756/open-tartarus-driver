@@ -1,6 +1,6 @@
 [package]
 name = "tartarus_settings"
-version = "1.0.9"
+version = "1.0.10"
 license = "GPL-3.0-or-later"
 description = "Settings window for tartarus_driver"
 edition = "2024"

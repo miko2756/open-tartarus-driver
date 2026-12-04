@@ -7,6 +7,15 @@
 <a name="english"></a>
 ## English
 
+### v1.0.10 (fork)
+
+- **Added**: Presets. A Preset pulldown in the settings app switches between saved setups; switching applies it to the keypad right away. The ⋯ menu has New, Rename, Delete, Import and Export. Presets are stored in the `presets` folder next to `config.toml`.
+- **Added**: Import from Razer Synapse 4. Export a profile in Synapse 4 (`.synapse4`) and import it here: key binds for the Standard and Hypershift layers, shortcuts with Ctrl/Shift/Alt/Win, the D-pad and the wheel come across. Anything that can't (macros, Caps Lock, …) is listed after the import. Lighting, actuation and the Hyper Response button are kept from your current settings.
+- **Added**: Export a preset to a `.tartarus.json` file, to back it up or share it.
+- **Changed**: The layer switch above the keypad is now a pulldown.
+- **Fixed**: The key search box kept its text when you clicked another key, so the list could show unrelated keys. It now clears, and the key's current binding is highlighted.
+- **Fixed**: Starting the driver while it was already running started a second copy, which could send keys twice. The second copy now exits.
+
 ### v1.0.9 (fork)
 
 - **Added**: Tartarus Settings (`tartarus_settings.exe`), a settings app in its own window. It draws the keypad: click a key, the D-pad, the scroll wheel or the Hyper Response button to change it, with a key picker, search, shortcut recording and Ctrl/Shift/Alt/Win toggles. Tabs for Actuation (per-key press points, live key depth) and Lighting. It starts the driver if it isn't running. Built with WebView2 (preinstalled on Windows 10/11).

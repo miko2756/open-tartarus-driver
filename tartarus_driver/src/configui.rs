@@ -186,6 +186,18 @@ struct CalibrationLive {
     depths: Vec<u8>,
 }
 
+// Body of POST /api/presets/{get,save,delete,rename}.
+#[derive(Deserialize)]
+struct PresetRequest {
+    name: String,
+    #[serde(default)]
+    config: Option<ConfigPayload>,
+    #[serde(default)]
+    activate: bool,
+    #[serde(default)]
+    to: Option<String>,
+}
+
 // Body of POST /api/language — a lightweight sibling to /api/config so
 // switching the page's display language doesn't require resubmitting (or
 // re-validating) the entire keymap/lighting/etc. form, and doesn't clobber
@@ -342,6 +354,42 @@ fn handle_request(request: tiny_http::Request) {
                     ),
                     "save error",
                 ),
+                Err(e) => respond_invalid_json(request, e),
+            }
+        }
+        (Method::Get, "/api/presets") => match crate::presets::list() {
+            Ok(v) => request.respond(json_response(v.to_string(), 200)),
+            Err(e) => request.respond(json_response(serde_json::json!({ "ok": false, "error": e }).to_string(), 500)),
+        },
+        (Method::Post, path) if path.starts_with("/api/presets/") => {
+            let action = path["/api/presets/".len()..].to_string();
+            let Ok((body, request)) = read_body_or_reject(request) else { return };
+            match serde_json::from_str::<PresetRequest>(&body) {
+                Ok(req) => {
+                    let result: Result<serde_json::Value, String> = match action.as_str() {
+                        "get" => crate::presets::get(&req.name)
+                            .and_then(|p| serde_json::to_value(p).map_err(|e| e.to_string()))
+                            .map(|config| serde_json::json!({ "ok": true, "config": config })),
+                        "save" => match req.config {
+                            Some(cfg) => crate::presets::save(&req.name, &cfg, req.activate)
+                                .map(|_| serde_json::json!({ "ok": true })),
+                            None => Err("missing config".into()),
+                        },
+                        "delete" => crate::presets::delete(&req.name).map(|_| serde_json::json!({ "ok": true })),
+                        "rename" => crate::presets::rename(&req.name, req.to.as_deref().unwrap_or(""))
+                            .map(|_| serde_json::json!({ "ok": true })),
+                        _ => Err("unknown preset action".into()),
+                    };
+                    match result {
+                        Ok(v) => {
+                            if action == "save" && req.activate {
+                                println!("configui: preset \"{}\" saved and applied.", req.name.trim());
+                            }
+                            request.respond(json_response(v.to_string(), 200))
+                        }
+                        Err(e) => request.respond(json_response(serde_json::json!({ "ok": false, "error": e }).to_string(), 400)),
+                    }
+                }
                 Err(e) => respond_invalid_json(request, e),
             }
         }

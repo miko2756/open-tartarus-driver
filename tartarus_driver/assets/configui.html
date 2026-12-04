@@ -249,6 +249,44 @@
   .page-sub { color: var(--muted); margin: 0 0 20px; max-width: 760px; }
   input[type=color] { width: 100%; height: 38px; background: var(--bg-2); border: 1px solid var(--line); border-radius: 8px; padding: 3px; }
 
+  /* ---------- preset bar, dropdowns, menu, dialog ---------- */
+  .preset-box { position: relative; display: flex; align-items: center; gap: 8px; }
+  .preset-box .lab, .layer-box .lab { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+  .dd {
+    appearance: none; background: var(--panel-2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%239a9cab' stroke-width='1.6'/%3E%3C/svg%3E") no-repeat right 11px center;
+    border: 1px solid var(--line-2); border-radius: 8px; padding: 7px 32px 7px 12px; font-weight: 600; font-size: 13px; outline: none; cursor: pointer;
+  }
+  .dd:hover { border-color: var(--faint); }
+  .dd:focus { border-color: var(--accent); }
+  .dd option { background: var(--panel-2); color: var(--text); }
+  #preset-sel { min-width: 180px; max-width: 260px; }
+  .btn.icon { padding: 6px 11px; font-size: 16px; line-height: 1; }
+  .menu {
+    position: absolute; top: calc(100% + 6px); right: 0; z-index: 20; min-width: 230px;
+    background: var(--panel-2); border: 1px solid var(--line-2); border-radius: 10px; padding: 5px;
+    box-shadow: 0 16px 40px rgba(0,0,0,0.5);
+  }
+  .menu[hidden] { display: none; }
+  .menu button { display: block; width: 100%; text-align: left; background: none; border: 0; border-radius: 6px; padding: 8px 11px; font-size: 13px; }
+  .menu button:hover { background: var(--line); }
+  .menu button.danger { color: var(--err); }
+  .menu button small { display: block; color: var(--muted); font-size: 11.5px; }
+  .menu hr { border: 0; border-top: 1px solid var(--line); margin: 5px 2px; }
+  .layer-box { display: flex; align-items: center; gap: 10px; }
+  #layer-sel { min-width: 200px; }
+  .modal-back { position: fixed; inset: 0; background: rgba(0,0,0,0.55); display: grid; place-items: center; z-index: 50; }
+  .modal {
+    width: min(460px, calc(100vw - 40px)); background: var(--panel); border: 1px solid var(--line-2); border-radius: 14px;
+    padding: 22px; box-shadow: 0 30px 80px rgba(0,0,0,0.6);
+  }
+  .modal h3 { margin: 0 0 8px; font-size: 17px; }
+  .modal p { margin: 0 0 10px; color: var(--muted); user-select: text; }
+  .modal ul { margin: 0 0 10px; padding-left: 18px; color: var(--muted); font-size: 12.5px; max-height: 200px; overflow: auto; user-select: text; }
+  .modal input.search { margin: 6px 0 4px; }
+  .modal .err-line { color: var(--err); font-size: 12.5px; min-height: 18px; }
+  .modal .row { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+  .btn.danger { background: var(--err); border-color: var(--err); color: #1a0606; }
+
   .toast {
     position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%) translateY(20px); opacity: 0;
     background: var(--panel-2); border: 1px solid var(--line-2); border-radius: 10px; padding: 10px 16px;
@@ -270,6 +308,20 @@
     <button role="tab" data-tab="light" aria-selected="false">Lighting</button>
   </nav>
   <div class="spacer"></div>
+  <div class="preset-box">
+    <span class="lab">Preset</span>
+    <select class="dd" id="preset-sel" title="Switch preset"></select>
+    <button class="btn icon" id="preset-menu-btn" title="Preset options" aria-haspopup="true">⋯</button>
+    <div class="menu" id="preset-menu" hidden>
+      <button data-act="new">New preset…<small>Starts as a copy of this one</small></button>
+      <button data-act="rename">Rename…</button>
+      <button data-act="delete" class="danger">Delete</button>
+      <hr>
+      <button data-act="import">Import…<small>A Razer Synapse 4 export or a Tartarus preset file</small></button>
+      <button data-act="export">Export…<small>Save this preset to a file to share or back up</small></button>
+    </div>
+    <input type="file" id="import-file" accept=".synapse4,.json" hidden>
+  </div>
   <span id="save-state"></span>
   <button class="btn ghost" id="revert-btn" title="Throw away unsaved changes">Revert</button>
   <button class="btn primary" id="save-btn" disabled>Save</button>
@@ -280,10 +332,13 @@
   <div class="tab active" id="tab-keys">
     <div class="stage">
       <div class="stage-top">
-        <div class="seg" id="layer-seg">
-          <button data-layer="0" aria-pressed="true">Standard</button>
-          <button data-layer="1" aria-pressed="false">Hypershift</button>
-          <button data-layer="2" aria-pressed="false">Hypershift 2</button>
+        <div class="layer-box">
+          <span class="lab">Layer</span>
+          <select class="dd" id="layer-sel" title="Which layer you're editing">
+            <option value="0">Standard</option>
+            <option value="1">Hypershift</option>
+            <option value="2">Hypershift 2</option>
+          </select>
         </div>
         <span class="stage-hint" id="layer-hint"></span>
       </div>
@@ -504,14 +559,15 @@ function renderDevice() {
   d.append(pad);
   d.append(el('div', { class: 'callout', style: 'left:590px;top:182px', text: 'D-pad' }));
 
-  // layer buttons
+  // layer pulldown
   const reach = reachableLayers();
-  document.querySelectorAll('#layer-seg button').forEach(b => {
-    const n = +b.dataset.layer;
-    b.setAttribute('aria-pressed', n === layer ? 'true' : 'false');
-    b.classList.toggle('unreachable', n >= reach);
-    b.style.display = n === 2 && reach < 3 && layer !== 2 ? 'none' : '';
+  const names = ['Standard', 'Hypershift', 'Hypershift 2'];
+  const ls = $('#layer-sel');
+  [...ls.options].forEach(o => {
+    const n = +o.value;
+    o.textContent = names[n] + (n >= reach ? ' (not in use)' : '');
   });
+  ls.value = String(layer);
   const hints = [
     'Standard layer: what each key does normally.',
     cfg.hypershift_mode === 'modifier_key'
@@ -539,9 +595,16 @@ const CATS = [['all', 'All'], ['letters', 'A–Z'], ['numbers', '0–9'], ['fkey
 
 function select(id) {
   stopRecording();
+  // A search typed for the last key shouldn't carry over to the next one.
+  if (id !== selected) keyFilter = { q: '', cat: 'all' };
   selected = id;
   renderDevice();
   renderEditor();
+  scrollCurrentKeyIntoView();
+}
+function scrollCurrentKeyIntoView() {
+  const on = document.querySelector('#key-editor .keys-grid button.on');
+  if (on) on.scrollIntoView({ block: 'nearest' });
 }
 
 function renderEditor() {
@@ -651,7 +714,7 @@ function renderThumbEditor(side) {
         class: base === n ? 'on' : '', onclick: () => update({ hypershift_modifier_key: n }),
       }, PRETTY[n] || n)))));
   }
-  parts.push(el('p', { class: 'note', text: 'The Hypershift layers are edited with the Standard / Hypershift switch above the keypad.' }));
+  parts.push(el('p', { class: 'note', text: 'Pick a Hypershift layer in the Layer pulldown above the keypad to edit what keys do there.' }));
   side.replaceChildren(...parts);
 }
 
@@ -855,6 +918,281 @@ function renderAll() {
   if (layer >= 3) layer = 0;
   renderDevice(); renderEditor(); renderSenseDevice(); renderSenseEditor(); renderLighting(); markDirty();
 }
+// ------------------------------------------------------------------ presets
+let presetNames = [];
+let currentPreset = null;   // name of the preset shown in the editor
+
+async function postJson(url, data) {
+  const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok || body.ok === false) throw new Error(body.error || ('HTTP ' + res.status));
+  return body;
+}
+async function refreshPresets() {
+  const p = await fetch('/api/presets').then(r => r.json());
+  presetNames = p.presets || [];
+  if (!currentPreset || !presetNames.includes(currentPreset)) currentPreset = p.active || presetNames[0] || null;
+  renderPresetSelect();
+}
+function renderPresetSelect() {
+  const s = $('#preset-sel');
+  s.replaceChildren(...presetNames.map(n => el('option', { value: n, text: n })));
+  if (currentPreset) s.value = currentPreset;
+}
+function uniqueName(base) {
+  let name = base.trim() || 'Imported';
+  const taken = n => presetNames.some(x => x.toLowerCase() === n.toLowerCase());
+  if (!taken(name)) return name;
+  for (let i = 2; ; i++) if (!taken(`${name} (${i})`)) return `${name} (${i})`;
+}
+// Saves `config` as preset `name` and makes it the one the keypad runs.
+async function applyPreset(name, config) {
+  config.language = 'en';
+  await postJson('/api/presets/save', { name, config, activate: true });
+  currentPreset = name;
+  cfg = config;
+  saved = JSON.stringify(cfg);
+  await refreshPresets();
+  renderAll();
+}
+async function switchPreset(name) {
+  if (name === currentPreset) return;
+  if (isDirty() && !(await ask({ title: 'Discard unsaved changes?', text: `Your changes to "${currentPreset}" haven't been saved.`, ok: 'Discard and switch', danger: true }))) {
+    renderPresetSelect();
+    return;
+  }
+  try {
+    const { config } = await postJson('/api/presets/get', { name });
+    await applyPreset(name, config);
+    toast(`Switched to "${name}"`);
+  } catch (e) { renderPresetSelect(); toast('Couldn\'t switch: ' + e.message, true); }
+}
+async function presetAction(act) {
+  stopRecording();
+  try {
+    if (act === 'new') {
+      const name = await ask({ title: 'New preset', text: 'It starts as a copy of the current settings.', input: uniqueName(currentPreset + ' copy'), ok: 'Create' });
+      if (!name) return;
+      await applyPreset(name, JSON.parse(JSON.stringify(cfg)));
+      toast(`Created "${name}"`);
+    } else if (act === 'rename') {
+      const to = await ask({ title: 'Rename preset', input: currentPreset, ok: 'Rename' });
+      if (!to || to === currentPreset) return;
+      await postJson('/api/presets/rename', { name: currentPreset, to });
+      currentPreset = to.trim();
+      await refreshPresets();
+      toast('Renamed');
+    } else if (act === 'delete') {
+      if (presetNames.length <= 1) { toast('You can\'t delete the last preset.', true); return; }
+      if (!(await ask({ title: `Delete "${currentPreset}"?`, text: 'This can\'t be undone. Export it first if you might want it back.', ok: 'Delete', danger: true }))) return;
+      const gone = currentPreset;
+      await postJson('/api/presets/delete', { name: gone });
+      const next = presetNames.find(n => n !== gone);
+      const { config } = await postJson('/api/presets/get', { name: next });
+      await applyPreset(next, config);
+      toast(`Deleted "${gone}". Now using "${next}".`);
+    } else if (act === 'export') {
+      await exportPreset();
+    } else if (act === 'import') {
+      if (isDirty() && !(await ask({ title: 'Discard unsaved changes?', text: 'Importing switches to the imported preset.', ok: 'Discard and import', danger: true }))) return;
+      $('#import-file').value = '';
+      $('#import-file').click();
+    }
+  } catch (e) { toast(e.message, true); }
+}
+
+// ------------------------------------------------------------------ export / import
+async function exportPreset() {
+  const data = JSON.stringify({ format: 'tartarus-pro-preset', version: 1, name: currentPreset, config: cfg }, null, 2);
+  const fileName = (currentPreset || 'preset').replace(/[\\/:*?"<>|]/g, '_') + '.tartarus.json';
+  if (window.showSaveFilePicker) {
+    let handle;
+    try {
+      handle = await window.showSaveFilePicker({ suggestedName: fileName, types: [{ description: 'Tartarus preset', accept: { 'application/json': ['.json'] } }] });
+    } catch (e) { if (e.name === 'AbortError') return; handle = null; }
+    if (handle) {
+      const w = await handle.createWritable();
+      await w.write(data); await w.close();
+      toast(`Exported "${currentPreset}"`);
+      return;
+    }
+  }
+  const a = el('a', { href: URL.createObjectURL(new Blob([data], { type: 'application/json' })), download: fileName });
+  document.body.append(a); a.click(); a.remove();
+  toast(`Exported "${currentPreset}" to your Downloads folder`);
+}
+
+async function importFile(file) {
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  if (bytes[0] === 0x50 && bytes[1] === 0x4b) {
+    throw new Error('This is an old Razer Synapse 3 file. Open the profile in Synapse 4, export it again, and import the new .synapse4 file.');
+  }
+  let json;
+  try { json = JSON.parse(new TextDecoder().decode(bytes)); } catch (e) { throw new Error('This file isn\'t a Synapse 4 export or a Tartarus preset.'); }
+
+  const imported = []; // { name, config, notes }
+  if (json && json.format === 'tartarus-pro-preset' && json.config) {
+    imported.push({ name: json.name || file.name.replace(/(\.tartarus)?\.json$/i, ''), config: { ...cfg, ...json.config }, notes: [] });
+  } else if (json && Array.isArray(json.profiles)) {
+    const notes0 = [];
+    if (json.productId && json.productId !== 580) notes0.push(`This export is for a "${json.deviceName || 'different device'}", not the Tartarus Pro. Keys may not line up.`);
+    for (const p of json.profiles) {
+      let profile;
+      try { profile = JSON.parse(decodeBase64Utf8(p.payload)); } catch (e) { continue; }
+      const { config, notes } = synapseToConfig(profile, cfg);
+      imported.push({ name: p.name || profile.name || 'Synapse profile', config, notes: [...notes0, ...notes], synapse: true });
+    }
+    if (!imported.length) throw new Error('No profiles could be read from this Synapse file.');
+  } else {
+    throw new Error('This file isn\'t a Synapse 4 export or a Tartarus preset.');
+  }
+
+  // Save every profile as a preset, then switch to the first one.
+  const names = [];
+  for (const it of imported) {
+    it.name = uniqueName(it.name);
+    it.config.language = 'en';
+    await postJson('/api/presets/save', { name: it.name, config: it.config, activate: false });
+    presetNames.push(it.name);
+    names.push(it.name);
+  }
+  await applyPreset(imported[0].name, imported[0].config);
+
+  const notes = imported.flatMap(it => it.notes.map(n => imported.length > 1 ? `${it.name}: ${n}` : n));
+  const listEl = notes.length ? el('ul', {}, notes.map(n => el('li', { text: n }))) : null;
+  await ask({
+    title: names.length > 1 ? `Imported ${names.length} presets` : `Imported "${names[0]}"`,
+    text: (names.length > 1 ? `Added ${names.map(n => `"${n}"`).join(', ')}. ` : '') +
+      `"${names[0]}" is now active. All key binds came across` + (notes.length ? ' except:' : '.'),
+    extra: el('div', {}, listEl, imported.some(it => it.synapse)
+      ? el('p', { text: 'Lighting, actuation and the Hyper Response button were kept from your current settings.' }) : null),
+    ok: 'OK', cancel: false,
+  });
+}
+function decodeBase64Utf8(b64) {
+  const bin = atob(String(b64 || '').replace(/\s+/g, ''));
+  return new TextDecoder().decode(Uint8Array.from(bin, c => c.charCodeAt(0)));
+}
+
+// Razer Synapse 4 names each Tartarus Pro key after the keyboard key it types by default.
+const SYN_INPUTS = ['KEY_1', 'KEY_2', 'KEY_3', 'KEY_4', 'KEY_5', 'KEY_TAB', 'KEY_Q', 'KEY_W', 'KEY_E', 'KEY_R',
+  'KEY_CAPS_LOCK', 'KEY_A', 'KEY_S', 'KEY_D', 'KEY_F', 'KEY_LEFT_SHIFT', 'KEY_Z', 'KEY_X', 'KEY_C', 'KEY_SPACEBAR'];
+// What each key types with no binding ("Default" in Synapse). Caps Lock has no equivalent here.
+const SYN_NATIVE = ['1', '2', '3', '4', '5', 'TAB', 'Q', 'W', 'E', 'R', null, 'A', 'S', 'D', 'F', 'LSHIFT', 'Z', 'X', 'C', 'SPACE'];
+const SYN_DPAD = { KEY_UP_ARROW: 'dpad_up', KEY_DOWN_ARROW: 'dpad_down', KEY_LEFT_ARROW: 'dpad_left', KEY_RIGHT_ARROW: 'dpad_right' };
+const SYN_MOUSE = { ScrollUp: 'wheel_up', ScrollDown: 'wheel_down', ScrollButton: 'middle_click', ScrollClick: 'middle_click' };
+const SYN_KEY_ALIAS = {
+  LEFT_CTRL: 'LCTRL', RIGHT_CTRL: 'RCTRL', LEFT_SHIFT: 'LSHIFT', RIGHT_SHIFT: 'RSHIFT', LEFT_ALT: 'LALT', RIGHT_ALT: 'RALT',
+  LEFT_ARROW: 'LEFT', RIGHT_ARROW: 'RIGHT', UP_ARROW: 'UP', DOWN_ARROW: 'DOWN', SPACEBAR: 'SPACE', ESC: 'ESCAPE',
+  RETURN: 'ENTER', BACK_SPACE: 'BACKSPACE', PAGE_UP: 'PAGEUP', PAGE_DOWN: 'PAGEDOWN', DEL: 'DELETE', INS: 'INSERT',
+  PLAY_PAUSE: 'MEDIA_PLAY_PAUSE', MEDIA_PLAY: 'MEDIA_PLAY_PAUSE', NEXT_TRACK: 'MEDIA_NEXT', PREV_TRACK: 'MEDIA_PREV', PREVIOUS_TRACK: 'MEDIA_PREV',
+  MUTE: 'VOLUME_MUTE', VOLUME_MUTE: 'VOLUME_MUTE', VOLUME_UP: 'VOLUME_UP', VOLUME_DOWN: 'VOLUME_DOWN',
+};
+const SYN_MOD = { LEFT_CTRL: 'CTRL', RIGHT_CTRL: 'CTRL', LEFT_SHIFT: 'SHIFT', RIGHT_SHIFT: 'SHIFT', LEFT_ALT: 'ALT', RIGHT_ALT: 'ALT',
+  LEFT_WIN: 'WIN', RIGHT_WIN: 'WIN', LEFT_GUI: 'WIN', RIGHT_GUI: 'WIN', WIN: 'WIN', WINDOWS: 'WIN', LEFT_WINDOWS: 'WIN' };
+function synKeyName(k) {
+  const s = String(k || '').toUpperCase().replace(/^KEY_/, '');
+  let m;
+  if ((m = /^(?:NUMPAD_?|NUM_?)?(\d)$/.exec(s))) return m[1];
+  const n = SYN_KEY_ALIAS[s] || s;
+  return [...keyOptions.basic, ...keyOptions.media].includes(n) && !['PASSTHROUGH', 'RIGHT_CLICK'].includes(n) ? n : null;
+}
+function synapseToConfig(profile, base) {
+  const out = JSON.parse(JSON.stringify(base));
+  const notes = [];
+  const label = i => `key ${String(i + 1).padStart(2, '0')}`;
+  // Synapse starts from "every key does its default": reset both layers and the D-pad/wheel.
+  for (const f of ['keys_default', 'keys_layer1']) {
+    out[f] = SYN_NATIVE.map((n, i) => n || base[f][i]);
+  }
+  for (const c of [...Object.values(SYN_DPAD), 'wheel_up', 'wheel_down', 'middle_click']) out[c] = 'PASSTHROUGH';
+
+  const keymaps = profile.keymaps || [];
+  const km = keymaps.find(k => k.guid === profile.activeKeymapId) || keymaps[0];
+  if (keymaps.length > 1) notes.push(`This profile has ${keymaps.length} keymaps; only "${km.name || 'the active one'}" was imported.`);
+  const mappings = [...(profile.mappings || []), ...((km && km.mappings) || [])];
+
+  for (const m of mappings) {
+    const id = m.inputID;
+    const hs = !!m.isHyperShift;
+    const o = Array.isArray(m.mapping) ? (m.mapping[0] || {}) : m;
+    const type = String(o.outputType || '');
+    const where = (SYN_INPUTS.includes(id) ? label(SYN_INPUTS.indexOf(id)) : SYN_DPAD[id] ? CONTROL_NAMES[SYN_DPAD[id]] : SYN_MOUSE[id] ? CONTROL_NAMES[SYN_MOUSE[id]] : id) + (hs ? ' (Hypershift)' : '');
+
+    // Work out what Synapse makes it do: 'DEFAULT', 'PASSTHROUGH', 'RIGHT_CLICK', a key/shortcut, or null (can't do it here).
+    let val = null, why = '';
+    if (type === 'defaultGroup') val = 'DEFAULT';
+    else if (/disable/i.test(type)) val = 'PASSTHROUGH';
+    else if (type === 'keyboardGroup') {
+      const kg = o.keyboardGroup || {};
+      if (!kg.key) val = 'DEFAULT';
+      else {
+        const k = synKeyName(kg.key);
+        const mods = (kg.modifiers || []).map(x => SYN_MOD[String(x).toUpperCase().replace(/^KEY_/, '')]);
+        if (!k) why = `${String(kg.key).replace(/^KEY_/, '')} isn't a key this driver can send`;
+        else if (mods.includes(undefined)) why = 'it uses a modifier this driver can\'t hold';
+        else val = join(mods, k);
+      }
+    } else if (type === 'mouseGroup') {
+      const a = String((o.mouseGroup || {}).mouseAssignment || '');
+      if (/^(menu|rightclick|rightbutton|right_click)$/i.test(a)) val = 'RIGHT_CLICK';
+      else if (SYN_MOUSE[id] && /^(scroll(up|down|click)|middle(click|button))$/i.test(a)) val = 'DEFAULT';
+      else why = `the mouse action "${a}" isn't supported`;
+    } else {
+      why = `"${type.replace(/Group$/, '') || 'this kind of'}" actions (macros, Hypershift, profile switching, …) aren't supported`;
+    }
+
+    if (SYN_INPUTS.includes(id)) {
+      const i = SYN_INPUTS.indexOf(id), f = hs ? 'keys_layer1' : 'keys_default';
+      if (val === 'DEFAULT') { if (SYN_NATIVE[i]) out[f][i] = SYN_NATIVE[i]; }
+      else if (val === 'RIGHT_CLICK') notes.push(`${where}: right click only works on the wheel click here`);
+      else if (val) out[f][i] = val;
+      else notes.push(`${where}: ${why}`);
+    } else if (SYN_DPAD[id] || SYN_MOUSE[id]) {
+      const c = SYN_DPAD[id] || SYN_MOUSE[id];
+      if (hs) { if (val !== 'DEFAULT') notes.push(`${where}: the D-pad and wheel work the same on every layer here`); continue; }
+      if (val === 'DEFAULT') out[c] = 'PASSTHROUGH';
+      else if (val === 'PASSTHROUGH') notes.push(`${where}: can't be turned off here, left as normal`);
+      else if (val === 'RIGHT_CLICK' && c !== 'middle_click') notes.push(`${where}: right click only works on the wheel click here`);
+      else if (val) out[c] = val;
+      else notes.push(`${where}: ${why}`);
+    } else if (val && val !== 'DEFAULT') {
+      notes.push(`${where}: that control has no equivalent here`);
+    }
+  }
+  if (out.keys_default[10] === base.keys_default[10] && !mappings.some(m => m.inputID === 'KEY_CAPS_LOCK' && !m.isHyperShift))
+    notes.push('key 11 is Caps Lock by default in Synapse, which this driver can\'t send; it kept its current binding');
+  return { config: out, notes };
+}
+
+// ------------------------------------------------------------------ dialog
+function ask({ title, text, input, ok = 'OK', cancel = 'Cancel', danger = false, extra = null }) {
+  return new Promise(resolve => {
+    const field = input !== undefined ? el('input', { class: 'search', value: input, maxlength: 60 }) : null;
+    const done = v => { back.remove(); window.removeEventListener('keydown', key, true); resolve(v); };
+    const okBtn = el('button', { class: 'btn ' + (danger ? 'danger' : 'primary'), onclick: () => done(field ? field.value.trim() : true) }, ok);
+    const key = e => {
+      if (e.key === 'Escape') { e.preventDefault(); done(field ? null : false); }
+      else if (e.key === 'Enter') { e.preventDefault(); okBtn.click(); }
+    };
+    const back = el('div', { class: 'modal-back', onclick: e => { if (e.target === back && cancel) done(field ? null : false); } },
+      el('div', { class: 'modal', role: 'dialog' },
+        el('h3', { text: title }),
+        text ? el('p', { text }) : null,
+        extra,
+        field,
+        el('div', { class: 'row' },
+          cancel ? el('button', { class: 'btn ghost', onclick: () => done(field ? null : false) }, cancel) : null,
+          okBtn)));
+    document.body.append(back);
+    window.addEventListener('keydown', key, true);
+    (field || okBtn).focus();
+    if (field) field.select();
+  });
+}
+
+// ------------------------------------------------------------------ load / save
+function isDirty() { return cfg && JSON.stringify(cfg) !== saved; }
 async function load() {
   const [opts, conf, ver] = await Promise.all([
     fetch('/api/key-options').then(r => r.json()),
@@ -866,6 +1204,7 @@ async function load() {
   cfg = conf;
   saved = JSON.stringify(cfg);
   if (ver && ver.version) $('#version').textContent = 'v' + ver.version;
+  await refreshPresets().catch(() => {});
   renderAll();
 }
 async function save() {
@@ -875,20 +1214,15 @@ async function save() {
   const s = $('#save-state');
   s.className = ''; s.textContent = 'Saving…';
   try {
-    const res = await fetch('/api/config', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cfg) });
-    const body = await res.json().catch(() => ({}));
-    if (res.ok && body.ok) {
-      saved = JSON.stringify(cfg);
-      s.className = 'ok'; s.textContent = 'Saved';
-      toast('Saved — the keypad uses it right away');
-      setTimeout(() => { if (s.className === 'ok') { s.className = ''; s.textContent = ''; } }, 2500);
-    } else {
-      s.className = 'err'; s.textContent = 'Not saved';
-      toast('Couldn\'t save: ' + (body.error || res.status), true);
-    }
+    if (currentPreset) await postJson('/api/presets/save', { name: currentPreset, config: cfg, activate: true });
+    else await postJson('/api/config', cfg);
+    saved = JSON.stringify(cfg);
+    s.className = 'ok'; s.textContent = 'Saved';
+    toast('Saved — the keypad uses it right away');
+    setTimeout(() => { if (s.className === 'ok') { s.className = ''; s.textContent = ''; } }, 2500);
   } catch (e) {
     s.className = 'err'; s.textContent = 'Not saved';
-    toast('Couldn\'t reach the driver. Is it running?', true);
+    toast(e instanceof TypeError ? 'Couldn\'t reach the driver. Is it running?' : 'Couldn\'t save: ' + e.message, true);
   }
   markDirty();
 }
@@ -900,11 +1234,23 @@ document.querySelectorAll('nav button').forEach(b => b.addEventListener('click',
   document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.id === 'tab-' + b.dataset.tab));
   if (b.dataset.tab !== 'sense' && calibTimer) toggleCalib();
 }));
-document.querySelectorAll('#layer-seg button').forEach(b => b.addEventListener('click', () => {
-  layer = +b.dataset.layer;
+$('#layer-sel').addEventListener('change', e => {
+  stopRecording();
+  layer = +e.target.value;
   if (selected !== 'thumb' && !selected.startsWith('k')) selected = 'k0';
+  keyFilter = { q: '', cat: 'all' };
   renderDevice(); renderEditor();
-}));
+});
+$('#preset-sel').addEventListener('change', e => switchPreset(e.target.value));
+const presetMenu = $('#preset-menu');
+$('#preset-menu-btn').addEventListener('click', e => { e.stopPropagation(); presetMenu.hidden = !presetMenu.hidden; });
+document.addEventListener('click', e => { if (!presetMenu.hidden && !presetMenu.contains(e.target)) presetMenu.hidden = true; });
+presetMenu.querySelectorAll('button').forEach(b => b.addEventListener('click', () => { presetMenu.hidden = true; presetAction(b.dataset.act); }));
+$('#import-file').addEventListener('change', async e => {
+  const f = e.target.files[0];
+  if (!f) return;
+  try { await importFile(f); } catch (err) { await ask({ title: 'Couldn\'t import that file', text: err.message, ok: 'OK', cancel: false }); }
+});
 $('#save-btn').addEventListener('click', save);
 $('#revert-btn').addEventListener('click', () => { cfg = JSON.parse(saved); renderAll(); toast('Changes thrown away'); });
 $('#calib-btn').addEventListener('click', toggleCalib);

@@ -6,7 +6,7 @@
 // that can receive the taskbar callback message and TrackPopupMenu needs a
 // window to anchor the popup to.
 //
-// Menu: "設定を開く" opens the configui web page (assumed already running —
+// Menu: "Open settings" opens the settings app (assumed already running —
 // see run_tray_mode in main.rs, which starts it on its own thread before this
 // one) in the default browser; a disabled "バージョン: vX.Y.Z" line for at-a-
 // glance version info; "アップデートを確認" opens the public repo's Releases

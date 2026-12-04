@@ -34,3 +34,4 @@ interception.dll
 /dist/
 
 /tartarus_settings/target
+/presets
