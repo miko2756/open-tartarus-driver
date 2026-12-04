@@ -46,7 +46,7 @@ const CLASS_NAME: PCWSTR = w!("TartarusDriverTrayWindowClass");
 // published. This project has no auto-update check of its own (no telemetry,
 // no background network calls by design); this menu item just saves the user
 // from having to remember the URL.
-const RELEASES_URL: &str = "https://github.com/ultramonaka/open-tartarus-driver/releases";
+const RELEASES_URL: &str = "https://github.com/miko2756/open-tartarus-driver/releases";
 
 unsafe extern "system" fn wnd_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
     match msg {
@@ -54,7 +54,9 @@ unsafe extern "system" fn wnd_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam:
             // Pre-NIM_SETVERSION(4) behavior (which we never opt into): lParam
             // is simply the mouse event code, not packed with anything else.
             let event = lparam.0 as u32;
-            if event == WM_LBUTTONUP || event == WM_RBUTTONUP {
+            if event == WM_LBUTTONUP {
+                open_settings_page();
+            } else if event == WM_RBUTTONUP {
                 show_context_menu(hwnd);
             }
             LRESULT(0)
@@ -64,7 +66,7 @@ unsafe extern "system" fn wnd_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam:
                 IDM_OPEN_SETTINGS => open_settings_page(),
                 IDM_CHECK_UPDATES => open_releases_page(),
                 IDM_QUIT => {
-                    println!("[tray] \"終了\"が選択されました。シャットダウンします。");
+                    println!("[tray] Quit selected; shutting down.");
                     SHUTDOWN_REQUESTED.store(true, Ordering::SeqCst);
                     unsafe {
                         let _ = DestroyWindow(hwnd);
@@ -96,17 +98,17 @@ fn show_context_menu(hwnd: HWND) {
         let Ok(menu) = CreatePopupMenu() else {
             return;
         };
-        let _ = AppendMenuW(menu, MF_STRING, IDM_OPEN_SETTINGS, w!("設定を開く (configui)"));
-        let version_label = to_wide(&format!("バージョン: v{}", crate::VERSION));
+        let _ = AppendMenuW(menu, MF_STRING, IDM_OPEN_SETTINGS, w!("Open settings"));
+        let version_label = to_wide(&format!("Version: v{}", crate::VERSION));
         let _ = AppendMenuW(
             menu,
             MF_STRING | MF_GRAYED | MF_DISABLED,
             IDM_VERSION,
             PCWSTR(version_label.as_ptr()),
         );
-        let _ = AppendMenuW(menu, MF_STRING, IDM_CHECK_UPDATES, w!("アップデートを確認 (GitHub)"));
+        let _ = AppendMenuW(menu, MF_STRING, IDM_CHECK_UPDATES, w!("Check for updates (GitHub)"));
         let _ = AppendMenuW(menu, MF_SEPARATOR, 0, PCWSTR::null());
-        let _ = AppendMenuW(menu, MF_STRING, IDM_QUIT, w!("終了"));
+        let _ = AppendMenuW(menu, MF_STRING, IDM_QUIT, w!("Quit"));
         let mut point = Default::default();
         let _ = GetCursorPos(&mut point);
         // Undocumented-but-required Win32 gotcha for tray-icon popup menus:
@@ -119,10 +121,18 @@ fn show_context_menu(hwnd: HWND) {
 }
 
 fn open_settings_page() {
+    // Prefer the settings app (Tartarus Settings.exe, installed next to this
+    // exe); fall back to the same page in the default browser.
+    let app = std::env::current_exe()
+        .ok()
+        .and_then(|p| p.parent().map(|d| d.join("tartarus_settings.exe")))
+        .filter(|p| p.exists());
+    if let Some(app) = app {
+        if std::process::Command::new(&app).spawn().is_ok() {
+            return;
+        }
+    }
     unsafe {
-        // Fire-and-forget: ShellExecuteW's return value here is an HINSTANCE
-        // (legacy ABI quirk), not worth inspecting — worst case the browser
-        // just doesn't open, which the user notices immediately.
         let _ = ShellExecuteW(None, w!("open"), w!("http://127.0.0.1:7878/"), None, None, SW_SHOWNORMAL);
     }
 }
@@ -177,7 +187,10 @@ pub fn spawn_tray_icon_thread() {
             }
         };
 
-        let icon: HICON = LoadIconW(None, IDI_APPLICATION).unwrap_or_default();
+        // The app icon embedded by build.rs (resource ID 1), else the stock one.
+        let icon: HICON = LoadIconW(hinstance, PCWSTR(1 as _))
+            .or_else(|_| LoadIconW(None, IDI_APPLICATION))
+            .unwrap_or_default();
         let mut nid = NOTIFYICONDATAW {
             cbSize: size_of::<NOTIFYICONDATAW>() as u32,
             hWnd: hwnd,
@@ -195,7 +208,7 @@ pub fn spawn_tray_icon_thread() {
         if !Shell_NotifyIconW(NIM_ADD, &nid).as_bool() {
             eprintln!("[tray] WARNING: failed to add tray icon.");
         } else {
-            println!("[tray] トレイアイコンを表示しました。右クリックでメニュー(設定を開く / 終了)。");
+            println!("[tray] tray icon shown; right-click it for the menu (Open settings / Quit).");
         }
 
         let mut msg = MSG::default();

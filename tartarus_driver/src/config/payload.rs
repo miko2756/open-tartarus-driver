@@ -113,20 +113,20 @@ impl ConfigPayload {
     /// safe to call from tests.
     pub fn validate(&self) -> Result<(), String> {
         if self.keys_default.len() != NUM_KEYS {
-            return Err(format!("keys_default には{NUM_KEYS}件必要です"));
+            return Err(format!("keys_default needs exactly {NUM_KEYS} entries"));
         }
         if self.keys_layer1.len() != NUM_KEYS {
-            return Err(format!("keys_layer1 には{NUM_KEYS}件必要です"));
+            return Err(format!("keys_layer1 needs exactly {NUM_KEYS} entries"));
         }
         if self.keys_layer2.len() != NUM_KEYS {
-            return Err(format!("keys_layer2 には{NUM_KEYS}件必要です"));
+            return Err(format!("keys_layer2 needs exactly {NUM_KEYS} entries"));
         }
 
         let check = |label: String, name: &str| -> Result<(), String> {
             if vk_from_name(name).is_some() {
                 Ok(())
             } else {
-                Err(format!("{label}: \"{name}\" は認識できないキー名です"))
+                Err(format!("{label}: \"{name}\" is not a recognized key name"))
             }
         };
         for (i, name) in self.keys_default.iter().enumerate() {
@@ -140,19 +140,19 @@ impl ConfigPayload {
         }
         if self.hypershift_mode != "layer_switch" && self.hypershift_mode != "modifier_key" {
             return Err(format!(
-                "hypershift.mode: \"{}\" は \"layer_switch\" または \"modifier_key\" である必要があります",
+                "hypershift.mode: \"{}\" must be \"layer_switch\" or \"modifier_key\"",
                 self.hypershift_mode
             ));
         }
         if self.hypershift_switch_style != "momentary" && self.hypershift_switch_style != "toggle" {
             return Err(format!(
-                "hypershift.switch_style: \"{}\" は \"momentary\" または \"toggle\" である必要があります",
+                "hypershift.switch_style: \"{}\" must be \"momentary\" or \"toggle\"",
                 self.hypershift_switch_style
             ));
         }
         if self.hypershift_layer_count != 2 && self.hypershift_layer_count != 3 {
             return Err(format!(
-                "hypershift.layer_count: {} は2または3である必要があります",
+                "hypershift.layer_count: {} must be 2 or 3",
                 self.hypershift_layer_count
             ));
         }
@@ -170,12 +170,12 @@ impl ConfigPayload {
         }
         if self.t_off >= self.t_on {
             return Err(format!(
-                "actuation.t_off ({}) は actuation.t_on ({}) より小さくする必要があります",
+                "actuation.t_off ({}) must be smaller than actuation.t_on ({})",
                 self.t_off, self.t_on
             ));
         }
         if self.per_key_t_on.len() != NUM_KEYS || self.per_key_t_off.len() != NUM_KEYS {
-            return Err(format!("per_key_t_on/per_key_t_off には{NUM_KEYS}件必要です"));
+            return Err(format!("per_key_t_on/per_key_t_off need exactly {NUM_KEYS} entries"));
         }
         for i in 0..NUM_KEYS {
             let label = format!("actuation.per_key.key{:02}", i + 1);
@@ -183,9 +183,9 @@ impl ConfigPayload {
                 (None, None) => {}
                 (Some(on), Some(off)) if off < on => {}
                 (Some(on), Some(off)) => {
-                    return Err(format!("{label}: t_off ({off}) は t_on ({on}) より小さくする必要があります"));
+                    return Err(format!("{label}: t_off ({off}) must be smaller than t_on ({on})"));
                 }
-                _ => return Err(format!("{label}: t_on と t_off は両方指定するか、両方とも空にしてください")),
+                _ => return Err(format!("{label}: set both t_on and t_off, or leave both empty")),
             }
         }
         if self.lighting_effect != "none" {
@@ -199,13 +199,13 @@ impl ConfigPayload {
         }
         if self.layer_indicator_enabled && ProfileLedColor::from_name(&self.layer_indicator_color).is_none() {
             return Err(format!(
-                "layer_indicator.color: \"{}\" は認識できない色です(red/green/blueのいずれか)",
+                "layer_indicator.color: \"{}\" is not a recognized color (red, green or blue)",
                 self.layer_indicator_color
             ));
         }
         if self.language != "en" && self.language != "ja" {
             return Err(format!(
-                "configui.language: \"{}\" は \"en\" または \"ja\" である必要があります",
+                "configui.language: \"{}\" must be \"en\" or \"ja\"",
                 self.language
             ));
         }
@@ -216,7 +216,7 @@ impl ConfigPayload {
     pub fn validate_and_save(&self) -> Result<(), String> {
         self.validate()?;
         std::fs::write(crate::config_path(), self.to_toml_string())
-            .map_err(|e| format!("config.tomlへの書き込みに失敗しました: {e}"))
+            .map_err(|e| format!("could not write config.toml: {e}"))
     }
 
     fn to_toml_string(&self) -> String {

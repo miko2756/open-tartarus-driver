@@ -4,7 +4,7 @@ $dest = Join-Path $env:LOCALAPPDATA 'Programs\TartarusDriver'
 $menu = Join-Path ([Environment]::GetFolderPath('Programs')) 'Tartarus Driver'
 
 Write-Host "`n=== Uninstall Tartarus Pro driver ===`n" -ForegroundColor Cyan
-Get-Process tartarus_driver -ErrorAction SilentlyContinue | Stop-Process -Force
+Get-Process tartarus_settings, tartarus_driver -ErrorAction SilentlyContinue | Stop-Process -Force
 Start-Sleep 2
 if (Get-Process tartarus_driver -ErrorAction SilentlyContinue) {
     Write-Host "The driver is still running (maybe as administrator). Quit it from its tray icon and run this again." -ForegroundColor Red
@@ -13,6 +13,7 @@ if (Get-Process tartarus_driver -ErrorAction SilentlyContinue) {
 
 Remove-Item (Join-Path ([Environment]::GetFolderPath('Startup')) 'Tartarus Driver.lnk') -Force -ErrorAction SilentlyContinue
 Remove-Item $menu -Recurse -Force -ErrorAction SilentlyContinue
+Remove-Item ([IO.Path]::Combine([Environment]::GetFolderPath('Desktop'), 'Tartarus Settings.lnk')) -Force -ErrorAction SilentlyContinue
 
 $cfg = Join-Path $dest 'config.toml'
 if (Test-Path $cfg) {
@@ -37,6 +38,8 @@ if (($onWinUsb -or $staged) -and (Test-Path $removeScript)) {
 }
 
 # Delete the program folder after this script exits (it lives inside it).
-Start-Process cmd.exe -ArgumentList "/c timeout /t 2 >nul & rmdir /s /q `"$dest`"" -WindowStyle Hidden
+# (plus the settings window's WebView2 cache in %LOCALAPPDATA%\TartarusDriver)
+$cache = Join-Path $env:LOCALAPPDATA 'TartarusDriver'
+Start-Process cmd.exe -ArgumentList "/c timeout /t 2 >nul & rmdir /s /q `"$dest`" & rmdir /s /q `"$cache`"" -WindowStyle Hidden
 Write-Host "`nTartarus driver removed." -ForegroundColor Cyan
 Read-Host "Press Enter to close"

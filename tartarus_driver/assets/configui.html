@@ -2,1116 +2,922 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Tartarus Pro Key Remap Settings</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tartarus Pro Settings</title>
 <style>
   :root {
-    color-scheme: light dark;
-    --bg: #f5f5f7;
-    --panel: #ffffff;
-    --text: #1d1d1f;
-    --muted: #6e6e73;
-    --border: #d8d8dc;
-    --accent: #0071e3;
-    --accent-text: #ffffff;
-    --ok: #1e8e3e;
-    --err: #d93025;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --bg: #1c1c1e;
-      --panel: #2c2c2e;
-      --text: #f5f5f7;
-      --muted: #9a9aa0;
-      --border: #48484a;
-      --accent: #409cff;
-      --accent-text: #0b0b0c;
-    }
+    color-scheme: dark;
+    --bg: #111216;
+    --bg-2: #16171c;
+    --panel: #1b1c22;
+    --panel-2: #22232b;
+    --line: #2c2e38;
+    --line-2: #3a3c48;
+    --text: #e8e9ee;
+    --muted: #9a9cab;
+    --faint: #6b6d7c;
+    --accent: #3ddc97;
+    --accent-ink: #07130d;
+    --accent-soft: rgba(61, 220, 151, 0.14);
+    --warn: #f5b84a;
+    --err: #ff6b6b;
+    --key: #2a2c35;
+    --key-top: #32343f;
+    --radius: 10px;
   }
   * { box-sizing: border-box; }
+  html, body { height: 100%; }
   body {
     margin: 0;
-    padding: 2rem 1.5rem 4rem;
     background: var(--bg);
     color: var(--text);
-    font-family: -apple-system, "Segoe UI", "Yu Gothic UI", system-ui, sans-serif;
-    line-height: 1.5;
-  }
-  .titlebar { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
-  .title-group { display: flex; align-items: baseline; gap: 0.5rem; }
-  h1 { font-size: 1.4rem; margin: 0 0 0.25rem; }
-  .version-tag { color: var(--muted); font-size: 0.85rem; font-variant-numeric: tabular-nums; }
-  .sub { color: var(--muted); margin: 0 0 1.5rem; font-size: 0.9rem; }
-  #language-select {
-    padding: 0.3rem 0.5rem;
-    border-radius: 6px;
-    border: 1px solid var(--border);
-    background: var(--panel);
-    color: var(--text);
-    font-size: 0.85rem;
-  }
-  .panel {
-    background: var(--panel);
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    padding: 1.25rem 1.5rem;
-    max-width: 900px;
-    margin: 0 auto 1.5rem;
-  }
-  .panel h2 { font-size: 1.05rem; margin: 0 0 1rem; }
-  table { width: 100%; border-collapse: collapse; }
-  th, td { text-align: left; padding: 0.35rem 0.5rem; font-size: 0.92rem; }
-  th { color: var(--muted); font-weight: 600; border-bottom: 1px solid var(--border); }
-  tr:not(:last-child) td { border-bottom: 1px solid var(--border); }
-  td:first-child { color: var(--muted); width: 4.5rem; font-variant-numeric: tabular-nums; }
-  select {
-    width: 100%;
-    padding: 0.3rem 0.4rem;
-    border-radius: 6px;
-    border: 1px solid var(--border);
-    background: var(--bg);
-    color: var(--text);
-    font-size: 0.92rem;
-  }
-  .key-picker {
+    font: 14px/1.45 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
     display: flex;
-    flex-wrap: wrap;
-    gap: 0.3rem;
-  }
-  .key-picker .key-mods {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.25rem;
-    flex: 1 0 100%;
-  }
-  .key-picker .mod-chip,
-  .key-picker .rec-btn {
-    font: inherit;
-    font-size: 0.75rem;
-    padding: 0.15rem 0.5rem;
-    border-radius: 999px;
-    border: 1px solid var(--border);
-    background: transparent;
-    color: var(--muted);
-    cursor: pointer;
-    width: auto;
-  }
-  .key-picker .mod-chip[aria-pressed="true"] {
-    background: var(--accent);
-    border-color: var(--accent);
-    color: var(--accent-text);
-  }
-  .key-picker .mod-chip:disabled { opacity: 0.35; cursor: not-allowed; }
-  .key-picker .rec-btn { margin-left: auto; }
-  .key-picker .rec-btn.recording {
-    border-color: var(--err);
-    color: var(--err);
-  }
-  .key-picker .key-cat {
-    flex: 0 0 auto;
-    width: auto;
-    min-width: 6.5rem;
-  }
-  .key-picker .key-val {
-    flex: 1 1 auto;
-    min-width: 0;
-  }
-  th.layer-col-unreachable,
-  td.layer-col-unreachable {
-    opacity: 0.4;
-    background-image: repeating-linear-gradient(
-      45deg,
-      var(--border) 0,
-      var(--border) 1px,
-      transparent 1px,
-      transparent 7px
-    );
-  }
-  .grid4 {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-    gap: 1rem;
-  }
-  .field label { display: block; font-size: 0.85rem; color: var(--muted); margin-bottom: 0.3rem; }
-  input[type="number"] {
-    width: 100%;
-    padding: 0.3rem 0.4rem;
-    border-radius: 6px;
-    border: 1px solid var(--border);
-    background: var(--bg);
-    color: var(--text);
-    font-size: 0.92rem;
-  }
-  .hint { color: var(--muted); font-size: 0.85rem; margin: 0.75rem 0 0; }
-  .calib-row { display: flex; align-items: center; gap: 0.75rem; margin: 1rem 0; }
-  .calib-row button { padding: 0.4rem 1rem; font-size: 0.85rem; }
-  td input[type="number"] { width: 4.5rem; }
-  td input[type="checkbox"] { width: 1.1rem; height: 1.1rem; }
-  .depth-bar-wrap {
-    position: relative;
-    display: inline-block;
-    vertical-align: middle;
-    width: 90px;
-    height: 0.85rem;
-    background: var(--bg);
-    border: 1px solid var(--border);
-    border-radius: 4px;
+    flex-direction: column;
     overflow: hidden;
-    margin-right: 0.4rem;
+    user-select: none;
   }
-  .depth-bar {
-    position: absolute;
-    left: 0; top: 0; bottom: 0;
-    width: 0%;
-    background: var(--accent);
-  }
-  .actions {
-    max-width: 900px;
-    margin: 0 auto;
+  button, input, select { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  code { font-family: "Cascadia Mono", Consolas, monospace; font-size: 0.9em; color: var(--muted); }
+
+  /* ---------- top bar ---------- */
+  header {
     display: flex;
     align-items: center;
-    gap: 1rem;
-    position: sticky;
-    bottom: 0;
-    background: var(--bg);
-    padding: 1rem 0;
+    gap: 28px;
+    padding: 0 20px;
+    height: 56px;
+    border-bottom: 1px solid var(--line);
+    background: var(--bg-2);
+    flex: none;
   }
-  button {
-    appearance: none;
-    border: none;
-    border-radius: 8px;
-    background: var(--accent);
-    color: var(--accent-text);
-    font-size: 0.95rem;
-    font-weight: 600;
-    padding: 0.6rem 1.4rem;
-    cursor: pointer;
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 15px; }
+  .brand .ver { font-weight: 500; font-size: 11.5px; color: var(--muted); border: 1px solid var(--line-2); border-radius: 999px; padding: 1px 8px; }
+  nav { display: flex; gap: 4px; height: 100%; }
+  nav button {
+    background: none; border: 0; padding: 0 14px; height: 100%;
+    color: var(--muted); font-weight: 600; letter-spacing: 0.04em; font-size: 12.5px; text-transform: uppercase;
+    border-bottom: 2px solid transparent;
   }
-  button:disabled { opacity: 0.5; cursor: default; }
-  #status { font-size: 0.9rem; }
-  #status.ok { color: var(--ok); }
-  #status.err { color: var(--err); }
+  nav button:hover { color: var(--text); }
+  nav button[aria-selected="true"] { color: var(--accent); border-bottom-color: var(--accent); }
+  .spacer { flex: 1; }
+  #save-state { font-size: 12.5px; color: var(--muted); display: flex; align-items: center; gap: 8px; }
+  #save-state.dirty { color: var(--warn); }
+  #save-state.dirty::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--warn); }
+  #save-state.ok { color: var(--accent); }
+  #save-state.err { color: var(--err); }
+  .btn {
+    border: 1px solid var(--line-2); background: var(--panel-2); border-radius: 8px;
+    padding: 7px 16px; font-weight: 600; font-size: 13px;
+  }
+  .btn:hover { border-color: var(--faint); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+  .btn.primary:hover { filter: brightness(1.08); }
+  .btn.primary:disabled { opacity: 0.45; cursor: default; filter: none; }
+  .btn.ghost { background: none; }
+
+  /* ---------- layout ---------- */
+  main { flex: 1; display: flex; min-height: 0; }
+  .stage { flex: 1; display: flex; flex-direction: column; min-width: 0; overflow: auto; padding: 20px 24px; }
+  .side {
+    width: 360px; flex: none; border-left: 1px solid var(--line); background: var(--panel);
+    overflow-y: auto; padding: 20px;
+  }
+  .tab { display: none; }
+  .tab.active { display: contents; }
+
+  /* ---------- layer switch ---------- */
+  .stage-top { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  .seg { display: inline-flex; background: var(--panel); border: 1px solid var(--line); border-radius: 9px; padding: 3px; }
+  .seg button {
+    background: none; border: 0; border-radius: 6px; padding: 6px 14px; color: var(--muted); font-weight: 600; font-size: 13px;
+  }
+  .seg button[aria-pressed="true"] { background: var(--panel-2); color: var(--text); box-shadow: inset 0 0 0 1px var(--line-2); }
+  .seg button.unreachable { opacity: 0.45; }
+  .stage-hint { color: var(--muted); font-size: 12.5px; }
+
+  /* ---------- device drawing ---------- */
+  .device-wrap { flex: 1; display: grid; place-items: center; padding: 24px 0 8px; min-height: 520px; }
+  .device { position: relative; width: 720px; height: 500px; }
+  .shell {
+    position: absolute; left: 20px; top: 0; width: 470px; height: 400px;
+    background: linear-gradient(160deg, #1f2028, #17181e);
+    border: 1px solid var(--line); border-radius: 34px 34px 60px 40px;
+    box-shadow: 0 30px 60px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.04);
+  }
+  .palm {
+    position: absolute; left: 60px; top: 380px; width: 380px; height: 110px;
+    background: linear-gradient(180deg, #18191f, #131418);
+    border: 1px solid var(--line); border-top: 0; border-radius: 0 0 70px 70px;
+  }
+  .thumb-shell {
+    position: absolute; left: 470px; top: 24px; width: 236px; height: 400px;
+    background: linear-gradient(160deg, #1f2028, #17181e);
+    border: 1px solid var(--line); border-radius: 30px 60px 70px 30px;
+    box-shadow: 0 30px 60px rgba(0,0,0,0.4);
+  }
+  .k {
+    position: absolute; width: 74px; height: 70px;
+    background: linear-gradient(180deg, var(--key-top), var(--key));
+    border: 1px solid #3a3c47; border-radius: 10px;
+    box-shadow: 0 3px 0 #0c0d10, inset 0 1px 0 rgba(255,255,255,0.05);
+    display: flex; flex-direction: column; justify-content: space-between;
+    padding: 6px 7px; text-align: left; transition: border-color .12s, box-shadow .12s, transform .06s;
+  }
+  .k:hover { border-color: #5a5d6c; }
+  .k:active { transform: translateY(1px); }
+  .k .num { font-size: 10px; color: var(--faint); font-variant-numeric: tabular-nums; }
+  .k .lbl {
+    font-size: 12.5px; font-weight: 600; line-height: 1.15; color: var(--text);
+    overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; word-break: break-word;
+  }
+  .k .lbl.long { font-size: 11px; }
+  .k.none .lbl { color: var(--faint); font-weight: 500; }
+  .k.sel { border-color: var(--accent); box-shadow: 0 3px 0 #0c0d10, 0 0 0 3px var(--accent-soft), 0 0 22px rgba(61,220,151,0.18); }
+  .k.sel .num { color: var(--accent); }
+  .k.wide { width: 120px; height: 56px; border-radius: 14px; }
+  .k.round { border-radius: 50%; width: 52px; height: 52px; align-items: center; justify-content: center; padding: 4px; text-align: center; }
+  .k.round .lbl { font-size: 10.5px; -webkit-line-clamp: 2; }
+  .k.small { width: 112px; height: 34px; padding: 4px 7px; justify-content: center; }
+  .k.small .num { display: none; }
+  .k.small .lbl { font-size: 11px; -webkit-line-clamp: 1; }
+  .callout { position: absolute; font-size: 11px; color: var(--faint); letter-spacing: 0.04em; text-transform: uppercase; pointer-events: none; }
+
+  /* D-pad */
+  .dpad { position: absolute; left: 555px; top: 205px; width: 132px; height: 132px; }
+  .dpad .ring {
+    position: absolute; inset: 0; border-radius: 50%;
+    background: radial-gradient(circle at 50% 40%, #30323c, #1d1e25); border: 1px solid #3a3c47;
+    box-shadow: 0 4px 0 #0c0d10;
+  }
+  .dpad .k { width: 46px; height: 40px; padding: 3px; align-items: center; justify-content: center; text-align: center; border-radius: 8px; }
+  .dpad .k .num { display: none; }
+  .dpad .k .lbl { font-size: 10.5px; -webkit-line-clamp: 2; }
+  .dpad .up { left: 43px; top: 4px; }
+  .dpad .down { left: 43px; top: 88px; }
+  .dpad .left { left: 3px; top: 46px; width: 40px; height: 40px; }
+  .dpad .right { left: 89px; top: 46px; width: 40px; height: 40px; }
+
+  /* depth overlay for the Sensitivity tab */
+  .k .bar { position: absolute; left: 0; right: 0; bottom: 0; height: 0; background: var(--accent-soft); border-top: 2px solid var(--accent); border-radius: 0 0 9px 9px; pointer-events: none; transition: height .08s; }
+  .k .ov { position: absolute; right: 6px; top: 5px; font-size: 9.5px; color: var(--warn); font-weight: 700; }
+  .k .lbl, .k .num { position: relative; }
+
+  /* ---------- side panel ---------- */
+  .side h2 { margin: 0; font-size: 17px; font-weight: 600; }
+  .side .eyebrow { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 4px; }
+  .side section { margin-top: 20px; }
+  .side label.head { display: block; font-size: 11.5px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 8px; }
+  .current {
+    margin-top: 14px; display: flex; align-items: center; gap: 10px; background: var(--bg-2);
+    border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px;
+  }
+  .current .val { font-size: 18px; font-weight: 700; flex: 1; word-break: break-word; }
+  .current .val.none { color: var(--faint); font-weight: 500; font-size: 15px; }
+  .rec {
+    width: 100%; margin-top: 10px; display: flex; align-items: center; justify-content: center; gap: 8px;
+    background: var(--panel-2); border: 1px dashed var(--line-2); border-radius: var(--radius); padding: 11px; font-weight: 600;
+  }
+  .rec:hover { border-color: var(--accent); }
+  .rec .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--err); }
+  .rec.on { border-style: solid; border-color: var(--err); color: var(--err); background: rgba(255,107,107,0.07); }
+  .rec.on .dot { animation: blink 1s steps(2) infinite; }
+  @keyframes blink { 50% { opacity: 0.2; } }
+  .mods { display: flex; gap: 6px; flex-wrap: wrap; }
+  .chip {
+    border: 1px solid var(--line-2); background: var(--bg-2); border-radius: 999px; padding: 4px 12px;
+    font-size: 12.5px; font-weight: 600; color: var(--muted);
+  }
+  .chip:hover { color: var(--text); }
+  .chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+  .chip:disabled { opacity: 0.35; cursor: default; }
+  .search {
+    width: 100%; background: var(--bg-2); border: 1px solid var(--line); border-radius: 8px; padding: 8px 11px; outline: none;
+  }
+  .search:focus { border-color: var(--accent); }
+  .cats { display: flex; flex-wrap: wrap; gap: 5px; margin: 10px 0; }
+  .cats .chip { padding: 3px 10px; font-size: 12px; }
+  .keys-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .keys-grid button {
+    background: var(--panel-2); border: 1px solid var(--line); border-radius: 7px; padding: 7px 4px; font-size: 12px; font-weight: 600;
+    min-height: 34px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .keys-grid button.wide { grid-column: span 2; }
+  .keys-grid button:hover { border-color: var(--faint); }
+  .keys-grid button.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+  .special { display: grid; gap: 6px; }
+  .special button {
+    text-align: left; background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 9px 12px;
+  }
+  .special button b { display: block; font-size: 13px; }
+  .special button span { font-size: 12px; color: var(--muted); }
+  .special button.on { border-color: var(--accent); background: var(--accent-soft); }
+  .note { color: var(--muted); font-size: 12.5px; margin: 8px 0 0; }
+  .note.warn { color: var(--warn); }
+  .field { margin-bottom: 14px; }
+  .field > span { display: block; font-size: 12.5px; color: var(--muted); margin-bottom: 6px; }
+  select.sel {
+    width: 100%; background: var(--bg-2); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; outline: none;
+  }
+  .range { display: flex; align-items: center; gap: 10px; }
+  .range input[type=range] { flex: 1; accent-color: var(--accent); }
+  .range input[type=number] {
+    width: 62px; background: var(--bg-2); border: 1px solid var(--line); border-radius: 6px; padding: 4px 6px; text-align: right;
+  }
+  .toggle { display: flex; align-items: center; gap: 10px; cursor: pointer; }
+  .toggle input { width: 16px; height: 16px; accent-color: var(--accent); }
+
+  /* ---------- lighting tab ---------- */
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; max-width: 760px; }
+  .card {
+    text-align: left; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px; min-height: 96px;
+  }
+  .card:hover { border-color: var(--line-2); }
+  .card.on { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  .card .swatch { height: 26px; border-radius: 6px; margin-bottom: 10px; background: var(--key); }
+  .card b { display: block; font-size: 13.5px; }
+  .card span { font-size: 12px; color: var(--muted); }
+  .sw-off { background: #0b0b0d !important; border: 1px solid var(--line); }
+  .sw-spectrum, .sw-wave { background: linear-gradient(90deg, #ff4d4d, #ffb84d, #f5f54d, #4dff88, #4dc3ff, #8a4dff, #ff4dd2) !important; }
+  .sw-wave { background-size: 200% 100% !important; animation: wave 3s linear infinite; }
+  @keyframes wave { to { background-position: -200% 0; } }
+  .sw-breathing { animation: breathe 2.6s ease-in-out infinite; }
+  @keyframes breathe { 50% { opacity: 0.25; } }
+  .page-title { font-size: 20px; font-weight: 600; margin: 4px 0 4px; }
+  .page-sub { color: var(--muted); margin: 0 0 20px; max-width: 760px; }
+  input[type=color] { width: 100%; height: 38px; background: var(--bg-2); border: 1px solid var(--line); border-radius: 8px; padding: 3px; }
+
+  .toast {
+    position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%) translateY(20px); opacity: 0;
+    background: var(--panel-2); border: 1px solid var(--line-2); border-radius: 10px; padding: 10px 16px;
+    transition: .2s; pointer-events: none; font-weight: 600; font-size: 13px;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%); }
+  .toast.err { border-color: var(--err); color: var(--err); }
 </style>
 </head>
 <body>
-  <div class="titlebar">
-    <div class="title-group">
-      <h1 data-i18n="pageTitle">Tartarus Pro Key Remap Settings</h1>
-      <span id="version-tag" class="version-tag"></span>
+<header>
+  <div class="brand">
+    <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="1" width="22" height="22" rx="6" fill="none" stroke="#3ddc97" stroke-width="2"/><rect x="6" y="6" width="4" height="4" rx="1" fill="#3ddc97"/><rect x="11" y="5" width="4" height="4" rx="1" fill="#3ddc97"/><rect x="6" y="12" width="4" height="4" rx="1" fill="#6b6d7c"/><rect x="11" y="11" width="4" height="4" rx="1" fill="#6b6d7c"/><rect x="16" y="12" width="3" height="4" rx="1" fill="#6b6d7c"/></svg>
+    Tartarus Pro <span class="ver" id="version"></span>
+  </div>
+  <nav role="tablist">
+    <button role="tab" data-tab="keys" aria-selected="true">Customize</button>
+    <button role="tab" data-tab="sense" aria-selected="false">Actuation</button>
+    <button role="tab" data-tab="light" aria-selected="false">Lighting</button>
+  </nav>
+  <div class="spacer"></div>
+  <span id="save-state"></span>
+  <button class="btn ghost" id="revert-btn" title="Throw away unsaved changes">Revert</button>
+  <button class="btn primary" id="save-btn" disabled>Save</button>
+</header>
+
+<main>
+  <!-- ===================== CUSTOMIZE ===================== -->
+  <div class="tab active" id="tab-keys">
+    <div class="stage">
+      <div class="stage-top">
+        <div class="seg" id="layer-seg">
+          <button data-layer="0" aria-pressed="true">Standard</button>
+          <button data-layer="1" aria-pressed="false">Hypershift</button>
+          <button data-layer="2" aria-pressed="false">Hypershift 2</button>
+        </div>
+        <span class="stage-hint" id="layer-hint"></span>
+      </div>
+      <div class="device-wrap"><div class="device" id="device-keys"></div></div>
     </div>
-    <select id="language-select">
-      <option value="en">English</option>
-      <option value="ja">日本語</option>
-    </select>
+    <aside class="side" id="key-editor"></aside>
   </div>
-  <p class="sub" data-i18n-html="subtitleHtml">
-    Saving overwrites <code>config.toml</code>. If <code>tartarus_driver</code> is already running, it
-    picks up the change automatically within about a second — no restart needed (this page itself never
-    reads keystrokes).
-  </p>
 
-  <div class="panel">
-    <h2 data-i18n="panelHypershift">Hyper Shift</h2>
-    <div class="grid4">
-      <div class="field">
-        <label data-i18n="labelHypershiftMode">Mode</label>
-        <select id="hypershift-mode">
-          <option value="layer_switch" data-i18n="optModeLayerSwitch">Layout Switch</option>
-          <option value="modifier_key" data-i18n="optModeModifierKey">Modifier Key</option>
-        </select>
+  <!-- ===================== ACTUATION ===================== -->
+  <div class="tab" id="tab-sense">
+    <div class="stage">
+      <div class="stage-top">
+        <div>
+          <div class="page-title">Actuation</div>
+          <div class="stage-hint">How deep each key has to go before it counts as pressed. Click a key to give it its own setting.</div>
+        </div>
+        <button class="btn" id="calib-btn">Show live key depth</button>
       </div>
-      <div class="field" id="hypershift-switch-style-field">
-        <label data-i18n="labelHypershiftSwitchStyle">Switch Style</label>
-        <select id="hypershift-switch-style">
-          <option value="momentary" data-i18n="optStyleMomentary">Momentary (hold)</option>
-          <option value="toggle" data-i18n="optStyleToggle">Toggle (press to cycle)</option>
-        </select>
-      </div>
-      <div class="field" id="hypershift-layer-count-field">
-        <label data-i18n="labelHypershiftLayerCount">Layers</label>
-        <select id="hypershift-layer-count">
-          <option value="2">2</option>
-          <option value="3">3</option>
-        </select>
-      </div>
-      <div class="field" id="hypershift-modifier-key-field">
-        <label data-i18n="labelHypershiftModifierKey">Modifier Key</label>
-        <div id="slot-hypershift-modifier-key"></div>
-      </div>
+      <div class="device-wrap"><div class="device" id="device-sense"></div></div>
     </div>
-    <p class="hint" data-i18n-html="hintHypershiftHtml"></p>
+    <aside class="side" id="sense-editor"></aside>
   </div>
 
-  <div class="panel">
-    <h2 data-i18n="panelAnalog">Analog Keys (20 keys)</h2>
-    <table>
-      <thead>
-        <tr>
-          <th data-i18n="thKey">Key</th>
-          <th data-i18n="thDefaultLayer">Default Layer</th>
-          <th data-i18n="thLayer1" data-layer="1">Layer1</th>
-          <th data-i18n="thLayer2" data-layer="2">Layer2</th>
-        </tr>
-      </thead>
-      <tbody id="analog-body"></tbody>
-    </table>
-  </div>
-
-  <div class="panel">
-    <h2 data-i18n="panelSensitivity">Sensitivity (Actuation Point)</h2>
-    <div class="grid4">
-      <div class="field">
-        <label data-i18n="labelTOn">Default t_on (press threshold, deeper)</label>
-        <input type="number" id="t-on" min="1" max="255">
-      </div>
-      <div class="field">
-        <label data-i18n="labelTOff">Default t_off (release threshold, shallower)</label>
-        <input type="number" id="t-off" min="0" max="254">
-      </div>
+  <!-- ===================== LIGHTING ===================== -->
+  <div class="tab" id="tab-light">
+    <div class="stage">
+      <div class="page-title">Lighting</div>
+      <p class="page-sub">Sent to the keypad each time the driver starts.</p>
+      <div class="cards" id="effect-cards"></div>
     </div>
-    <p class="hint" data-i18n-html="hintSensitivityHtml"></p>
-
-    <div class="calib-row">
-      <button id="calib-toggle-btn" type="button" data-i18n="btnCalibStart">Start Calibration</button>
-      <span id="calib-status" class="hint" style="margin:0;"></span>
-    </div>
-
-    <table>
-      <thead>
-        <tr>
-          <th data-i18n="thKey">Key</th>
-          <th data-i18n="thCurrent">Current</th>
-          <th data-i18n="thObservedMax">Observed Max</th>
-          <th data-i18n="thOverride">Override</th>
-          <th data-i18n="thTOn">t_on</th>
-          <th data-i18n="thTOff">t_off</th>
-        </tr>
-      </thead>
-      <tbody id="perkey-body"></tbody>
-    </table>
-    <p class="hint" data-i18n-html="hintCalibrationHtml"></p>
+    <aside class="side" id="light-editor">
+      <div class="eyebrow">Effect settings</div>
+      <h2 id="light-title">Static</h2>
+      <section>
+        <div class="field" id="f-color"><span>Color</span><input type="color" id="l-color"></div>
+        <div class="field" id="f-bright"><span>Brightness</span>
+          <div class="range"><input type="range" id="l-bright-r" min="0" max="255"><input type="number" id="l-bright" min="0" max="255"></div></div>
+        <div class="field" id="f-dir"><span>Direction</span>
+          <div class="seg" id="l-dir"><button data-v="left" aria-pressed="true">Left</button><button data-v="right" aria-pressed="false">Right</button></div></div>
+        <div class="field" id="f-speed"><span>Fade speed</span>
+          <div class="seg" id="l-speed"><button data-v="1">1</button><button data-v="2">2</button><button data-v="3">3</button><button data-v="4">4</button></div></div>
+        <p class="note" id="l-none-note">The keypad keeps whatever lighting it already has.</p>
+      </section>
+      <section>
+        <label class="head">Hypershift indicator</label>
+        <label class="toggle"><input type="checkbox" id="li-on"> Light a side LED while Hypershift is active</label>
+        <div class="field" id="f-li-color" style="margin-top:12px"><span>LED color</span>
+          <div class="seg" id="li-color"><button data-v="red">Red</button><button data-v="green">Green</button><button data-v="blue">Blue</button></div></div>
+      </section>
+    </aside>
   </div>
-
-  <div class="panel">
-    <h2 data-i18n="panelDpad">D-pad</h2>
-    <div class="grid4">
-      <div class="field"><label data-i18n="labelLeft">Left</label><div id="slot-dpad-left"></div></div>
-      <div class="field"><label data-i18n="labelUp">Up</label><div id="slot-dpad-up"></div></div>
-      <div class="field"><label data-i18n="labelRight">Right</label><div id="slot-dpad-right"></div></div>
-      <div class="field"><label data-i18n="labelDown">Down</label><div id="slot-dpad-down"></div></div>
-    </div>
-  </div>
-
-  <div class="panel">
-    <h2 data-i18n="panelWheel">Wheel / Middle Click</h2>
-    <div class="grid4">
-      <div class="field"><label data-i18n="labelWheelUp">Wheel Up</label><div id="slot-wheel-up"></div></div>
-      <div class="field"><label data-i18n="labelWheelDown">Wheel Down</label><div id="slot-wheel-down"></div></div>
-      <div class="field"><label data-i18n="labelMiddleClick">Middle Click</label><div id="slot-middle-click"></div></div>
-    </div>
-  </div>
-
-  <div class="panel">
-    <h2 data-i18n="panelLighting">Lighting (LED)</h2>
-    <div class="grid4">
-      <div class="field">
-        <label data-i18n="labelEffect">Effect</label>
-        <select id="lighting-effect">
-          <option value="none" data-i18n="optEffectNone">Don't change</option>
-          <option value="off" data-i18n="optEffectOff">Off</option>
-          <option value="static" data-i18n="optEffectStatic">Static</option>
-          <option value="breathing" data-i18n="optEffectBreathing">Breathing</option>
-          <option value="spectrum" data-i18n="optEffectSpectrum">Spectrum</option>
-          <option value="wave" data-i18n="optEffectWave">Wave</option>
-          <option value="reactive" data-i18n="optEffectReactive">Reactive</option>
-        </select>
-      </div>
-      <div class="field" id="lighting-color-field">
-        <label data-i18n="labelColor">Color</label>
-        <input type="color" id="lighting-color">
-      </div>
-      <div class="field" id="lighting-brightness-field">
-        <label data-i18n="labelBrightness">Brightness (0-255)</label>
-        <input type="number" id="lighting-brightness" min="0" max="255">
-      </div>
-      <div class="field" id="lighting-direction-field">
-        <label data-i18n="labelDirection">Direction</label>
-        <select id="lighting-direction">
-          <option value="left" data-i18n="optDirLeft">Left</option>
-          <option value="right" data-i18n="optDirRight">Right</option>
-        </select>
-      </div>
-      <div class="field" id="lighting-speed-field">
-        <label data-i18n="labelSpeed">Speed (1-4)</label>
-        <input type="number" id="lighting-speed" min="1" max="4">
-      </div>
-    </div>
-    <p class="hint" data-i18n-html="hintLightingHtml"></p>
-  </div>
-
-  <div class="panel">
-    <h2 data-i18n="panelLayerIndicator">Layer Indicator</h2>
-    <div class="grid4">
-      <div class="field">
-        <label>
-          <input type="checkbox" id="layer-indicator-enabled" style="width:auto;margin-right:0.4rem;">
-          <span data-i18n="labelLayerIndicatorEnable">Enable</span>
-        </label>
-      </div>
-      <div class="field" id="layer-indicator-color-field">
-        <label data-i18n="labelColor">Color</label>
-        <select id="layer-indicator-color">
-          <option value="red" data-i18n="optColorRed">Red</option>
-          <option value="green" data-i18n="optColorGreen">Green</option>
-          <option value="blue" data-i18n="optColorBlue">Blue</option>
-        </select>
-      </div>
-    </div>
-    <p class="hint" data-i18n-html="hintLayerIndicatorHtml"></p>
-  </div>
-
-  <div class="actions">
-    <button id="save-btn" data-i18n="btnSave">Save</button>
-    <span id="status"></span>
-  </div>
+</main>
+<div class="toast" id="toast"></div>
 
 <script>
-const I18N = {
-  en: {
-    pageTitle: "Tartarus Pro Key Remap Settings",
-    subtitleHtml: 'Saving overwrites <code>config.toml</code>. If <code>tartarus_driver</code> is already running, it picks up the change automatically within about a second — no restart needed (this page itself never reads keystrokes).',
-    panelAnalog: "Analog Keys (20 keys)",
-    thKey: "Key",
-    thDefaultLayer: "Default Layer",
-    thLayer1: "Layer1",
-    thLayer2: "Layer2",
-    catBasic: "Basic",
-    catMedia: "Media Control",
-    panelHypershift: "Hyper Shift",
-    labelHypershiftMode: "Mode",
-    optModeLayerSwitch: "Layout Switch",
-    optModeModifierKey: "Modifier Key",
-    labelHypershiftSwitchStyle: "Switch Style",
-    optStyleMomentary: "Momentary (hold)",
-    optStyleToggle: "Toggle (press to cycle)",
-    labelHypershiftLayerCount: "Layers",
-    labelHypershiftModifierKey: "Modifier Key",
-    hintHypershiftHtml: 'Controls what the physical "Hyper Response" thumb button does. <b>Layout Switch</b> uses it to switch which of the Analog Keys table\'s columns below is active: <b>Momentary</b> (default) behaves as before — held selects Layer1, released returns to Default. <b>Toggle</b> instead advances one layer every press (Default → Layer1 → Layer2 → Default… for 3 layers, or Default ↔ Layer1 for 2), and ignores release. <b>Modifier Key</b> disables layer switching entirely and just sends the chosen key (default Alt) on press/release, like any other key. Layer columns that aren\'t currently reachable are shown hatched below. The "Layer Indicator" panel further down reflects the active layer only in Layout Switch mode.',
-    panelSensitivity: "Sensitivity (Actuation Point)",
-    labelTOn: "Default t_on (press threshold, deeper)",
-    labelTOff: "Default t_off (release threshold, shallower)",
-    hintSensitivityHtml: 'Key press depth is a raw value from 0 (not pressed) to 255 (fully pressed). A key registers as pressed once its depth exceeds t_on, and released once it drops below t_off (hysteresis). t_off must be smaller than t_on. Lower values make a key trigger with a lighter touch. Keys without an override use this default. Has no effect on response speed (only the threshold changes).',
-    btnCalibStart: "Start Calibration",
-    btnCalibStop: "Stop Calibration",
-    thCurrent: "Current",
-    thObservedMax: "Observed Max",
-    thOverride: "Override",
-    thTOn: "t_on",
-    thTOff: "t_off",
-    hintCalibrationHtml: 'Click "Start Calibration", then actually press keys — "Current" updates live, and "Observed Max" keeps the deepest value seen so far (recorded only while this page is open, never saved). Use these to decide each key\'s t_on/t_off. Only keys with "Override" checked use their own t_on/t_off instead of the default.',
-    panelDpad: "D-pad",
-    labelLeft: "Left",
-    labelUp: "Up",
-    labelRight: "Right",
-    labelDown: "Down",
-    panelWheel: "Wheel / Middle Click",
-    labelWheelUp: "Wheel Up",
-    labelWheelDown: "Wheel Down",
-    labelMiddleClick: "Middle Click",
-    panelLighting: "Lighting (LED)",
-    labelEffect: "Effect",
-    optEffectNone: "Don't change",
-    optEffectOff: "Off",
-    optEffectStatic: "Static",
-    optEffectBreathing: "Breathing",
-    optEffectSpectrum: "Spectrum",
-    optEffectWave: "Wave",
-    optEffectReactive: "Reactive",
-    labelColor: "Color",
-    labelBrightness: "Brightness (0-255)",
-    labelDirection: "Direction",
-    optDirLeft: "Left",
-    optDirRight: "Right",
-    labelSpeed: "Speed (1-4)",
-    hintLightingHtml: 'Choosing "Don\'t change" leaves <code>config.toml</code>\'s <code>[lighting]</code> at <code>effect = "none"</code> (i.e. the device\'s current lighting state is left alone). Any other choice sends that lighting command every time the driver starts. Not individually verified on real hardware for every effect (research-based, see <code>tasks/research/</code>). If it doesn\'t light up as expected, check <code>tasks/run.log</code>.',
-    panelLayerIndicator: "Layer Indicator",
-    labelLayerIndicatorEnable: "Enable",
-    optColorRed: "Red",
-    optColorGreen: "Green",
-    optColorBlue: "Blue",
-    hintLayerIndicatorHtml: 'When enabled, the side indicator LED lights up whenever a non-Default layer (Layer1/Layer2) is active — in the "Hyper Shift" panel above, this means Momentary while held, or Toggle whenever it has cycled away from Default — and turns off on Default. Not used at all in Modifier Key mode (the layer never changes). This is a separate LED (one of the 3 side LEDs) from the main key lighting panel above, so it doesn\'t interfere with effects like Spectrum. OpenRazer itself doesn\'t implement this for the Tartarus Pro either, so it\'s unverified on real hardware (research-based, see <code>tasks/research/2026-07-21_tartarus_pro_profile_indicator_led_protocol.md</code>). If it doesn\'t light up, check <code>tasks/run.log</code> for <code>WARNING: failed to send layer indicator ...</code>.',
-    btnSave: "Save",
-    statusSaving: "Saving...",
-    statusSaved: "Saved. Applies automatically within ~1s if tartarus_driver is running.",
-    statusErrorPrefix: "Error: ",
-    statusNetworkErrorPrefix: "Network error: ",
-    calibPromptPressKeys: "Try pressing keys...",
-    calibTimeoutMsg: "(auto-stopped due to timeout)",
-    unknownKeySuffix: "(unknown key)",
-    btnRecord: "● Record",
-    recordingPrompt: "Press a shortcut…",
-    recordTitle: "Click, then press the key or shortcut to assign (e.g. Ctrl+Shift+Z). Click again to cancel.",
-  },
-  ja: {
-    pageTitle: "Tartarus Pro キーリマップ設定",
-    subtitleHtml: '保存すると <code>config.toml</code> を上書きします。<code>tartarus_driver</code> が既に動いていれば、約1秒以内に自動的に反映されます(再起動不要。このページ自体はキー入力を監視しません)。',
-    panelAnalog: "アナログキー (20キー)",
-    thKey: "キー",
-    thDefaultLayer: "通常レイヤー",
-    thLayer1: "Layer1",
-    thLayer2: "Layer2",
-    catBasic: "基本",
-    catMedia: "メディア操作",
-    panelHypershift: "ハイパーシフト",
-    labelHypershiftMode: "モード",
-    optModeLayerSwitch: "レイアウト切替",
-    optModeModifierKey: "修飾キー",
-    labelHypershiftSwitchStyle: "切替方式",
-    optStyleMomentary: "モーメンタリ(押している間)",
-    optStyleToggle: "トグル(押すたびに切替)",
-    labelHypershiftLayerCount: "レイヤー数",
-    labelHypershiftModifierKey: "修飾キー",
-    hintHypershiftHtml: '物理的な「Hyper Response」親指ボタンの動作を設定する。<b>レイアウト切替</b>を選ぶと、下の「アナログキー」表のどの列が有効になるかをこのボタンで切り替える: <b>モーメンタリ</b>(既定)は従来どおり — 押している間はLayer1、離すと通常レイヤーに戻る。<b>トグル</b>は押すたびに1レイヤーずつ進む(3レイヤーなら 通常→Layer1→Layer2→通常…、2レイヤーなら 通常⇔Layer1)。離す動作は無視される。<b>修飾キー</b>を選ぶとレイアウト切替は一切行わず、選択したキー(既定はAlt)を押下/解放時にそのまま送信する、通常のキーと同じ動作になる。現在の設定では到達できないレイヤー列は下でハッチング表示される。さらに下の「レイヤーインジケータ」パネルは、レイアウト切替モードの時のみ現在のレイヤーを反映する。',
-    panelSensitivity: "感度 (アクチュエーションポイント)",
-    labelTOn: "既定値 t_on (押下判定・深く)",
-    labelTOff: "既定値 t_off (解放判定・浅く)",
-    hintSensitivityHtml: 'キーの押し込み深さは0(未押下)〜255(最深)の生値。深さがt_onを超えたら押下、t_off未満に戻ったら解放と判定する(ヒステリシス)。t_offはt_onより小さい値にすること。値を小さくするほど軽く触れただけで反応するようになる。個別設定していないキーはこの既定値が使われる。反応速度への影響はない(判定しきい値が変わるだけ)。',
-    btnCalibStart: "キャリブレーション開始",
-    btnCalibStop: "キャリブレーション停止",
-    thCurrent: "現在値",
-    thObservedMax: "観測最大",
-    thOverride: "個別設定",
-    thTOn: "t_on",
-    thTOff: "t_off",
-    hintCalibrationHtml: '「キャリブレーション開始」を押してから実際にキーを押し込むと、「現在値」がリアルタイムに動き、「観測最大」にはこれまでで一番深く押し込んだ値が残る(このページを開いている間のみ記録、保存はされない)。これを参考に各キーのt_on/t_offを決められる。「個別設定」にチェックを入れたキーだけ、既定値の代わりにそのキー専用のt_on/t_offが使われる。',
-    panelDpad: "十字キー (D-pad)",
-    labelLeft: "左",
-    labelUp: "上",
-    labelRight: "右",
-    labelDown: "下",
-    panelWheel: "ホイール / 中クリック",
-    labelWheelUp: "ホイール上",
-    labelWheelDown: "ホイール下",
-    labelMiddleClick: "中クリック",
-    panelLighting: "ライティング (LED)",
-    labelEffect: "エフェクト",
-    optEffectNone: "変更しない",
-    optEffectOff: "消灯",
-    optEffectStatic: "単色",
-    optEffectBreathing: "呼吸(単色)",
-    optEffectSpectrum: "スペクトラム",
-    optEffectWave: "ウェーブ",
-    optEffectReactive: "リアクティブ",
-    labelColor: "色",
-    labelBrightness: "明るさ (0-255)",
-    labelDirection: "方向",
-    optDirLeft: "左",
-    optDirRight: "右",
-    labelSpeed: "速度 (1-4)",
-    hintLightingHtml: '「変更しない」を選ぶと <code>config.toml</code> の <code>[lighting]</code> は <code>effect = "none"</code> のまま(=デバイス側の現在のライティング状態を変更しない)。それ以外を選ぶと、ドライバ起動時に毎回そのライティングコマンドを送信する。このプロトコルは実機で未検証(調査ベース、<code>tasks/research/</code>参照)。期待通りに光らない場合は <code>tasks/run.log</code> を確認。',
-    panelLayerIndicator: "レイヤーインジケータ",
-    labelLayerIndicatorEnable: "有効にする",
-    optColorRed: "赤",
-    optColorGreen: "緑",
-    optColorBlue: "青",
-    hintLayerIndicatorHtml: '有効にすると、側面のインジケータLEDが通常レイヤー以外(Layer1/Layer2)が有効な間点灯し、通常レイヤーに戻ると消灯する — 上の「ハイパーシフト」パネルでモーメンタリなら押している間、トグルなら通常レイヤーから切り替わっている間。修飾キーモードでは一切使われない(レイヤーが変化しないため)。上の「ライティング (LED)」パネルのメインキー照明とは別系統のLED(側面の3灯のうち1つ)なので、スペクトラム等のメイン照明を邪魔しない。このプロトコルはOpenRazer自体もTartarus Proでは未実装のため実機で未検証(調査ベース、<code>tasks/research/2026-07-21_tartarus_pro_profile_indicator_led_protocol.md</code>参照)。光らない場合は<code>tasks/run.log</code>の<code>WARNING: failed to send layer indicator ...</code>を確認。',
-    btnSave: "保存",
-    statusSaving: "保存中...",
-    statusSaved: "保存しました。tartarus_driverが動いていれば約1秒以内に自動反映されます。",
-    statusErrorPrefix: "エラー: ",
-    statusNetworkErrorPrefix: "通信エラー: ",
-    calibPromptPressKeys: "キーを押してみてください...",
-    calibTimeoutMsg: "(タイムアウトのため自動停止しました)",
-    unknownKeySuffix: "(未知のキー)",
-    btnRecord: "● 記録",
-    recordingPrompt: "ショートカットを押してください…",
-    recordTitle: "クリックしてから、割り当てたいキーまたはショートカット(例: Ctrl+Shift+Z)を押してください。もう一度クリックでキャンセル。",
-  },
+'use strict';
+// ------------------------------------------------------------------ state
+let saved = null;     // config as last loaded/saved (JSON string, for dirty check)
+let cfg = null;       // working copy (same shape as GET /api/config)
+let keyOptions = { basic: [], media: [] };
+let layer = 0;
+let selected = 'k0';  // selected control on the Customize tab
+let senseSel = null;  // selected key index on the Actuation tab
+
+const LAYER_FIELDS = ['keys_default', 'keys_layer1', 'keys_layer2'];
+const MODS = ['CTRL', 'SHIFT', 'ALT', 'WIN'];
+const MOD_LABEL = { CTRL: 'Ctrl', SHIFT: 'Shift', ALT: 'Alt', WIN: 'Win' };
+
+// Physical layout. Positions in px inside the 720x500 .device box.
+const COL_X = [48, 132, 216, 300, 384];
+const COL_DY = [26, 8, 0, 10, 30]; // finger stagger
+const ROW_Y = [40, 122, 204, 286];
+function keyPos(i) {
+  const r = Math.floor(i / 5), c = i % 5;
+  return { x: COL_X[c], y: ROW_Y[r] + COL_DY[c] };
+}
+const MOUSE = {
+  wheel_up:     { label: 'Scroll up',    x: 560, y: 58,  cls: 'small', num: '' },
+  middle_click: { label: 'Wheel click',  x: 560, y: 98,  cls: 'small', num: '' },
+  wheel_down:   { label: 'Scroll down',  x: 560, y: 138, cls: 'small', num: '' },
+};
+const DPAD = { dpad_up: 'up', dpad_down: 'down', dpad_left: 'left', dpad_right: 'right' };
+const CONTROL_NAMES = {
+  wheel_up: 'Scroll wheel up', wheel_down: 'Scroll wheel down', middle_click: 'Scroll wheel click',
+  dpad_up: 'D-pad up', dpad_down: 'D-pad down', dpad_left: 'D-pad left', dpad_right: 'D-pad right',
+  thumb: 'Hyper Response button',
 };
 
-let currentLang = 'en';
-let KEY_CATEGORIES = { basic: [], media: [] };
-
-function applyLanguage(lang) {
-  if (!I18N[lang]) lang = 'en';
-  currentLang = lang;
-  document.documentElement.lang = lang;
-  document.title = I18N[lang].pageTitle;
-  document.querySelectorAll('[data-i18n]').forEach(el => {
-    el.textContent = I18N[lang][el.dataset.i18n];
-  });
-  document.querySelectorAll('[data-i18n-html]').forEach(el => {
-    el.innerHTML = I18N[lang][el.dataset.i18nHtml];
-  });
-  document.getElementById('language-select').value = lang;
-  updateCalibButtonText();
-}
-
-async function setLanguage(lang) {
-  applyLanguage(lang);
-  try {
-    await fetch('/api/language', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ language: lang }),
-    });
-  } catch (e) {
-    // best-effort; the preference just won't persist this time
-  }
-}
-
-// "basic" if currentValue isn't in KEY_CATEGORIES.media — including an
-// unrecognized value, same defensive-fallback spirit as the "unknown key"
-// option below.
-function categoryOf(value) {
-  return KEY_CATEGORIES.media.includes(value) ? 'media' : 'basic';
-}
-
-// Fills a key-value <select> from one category's list, pre-selecting
-// currentValue if given and present. If currentValue is given but absent
-// from the list (either it's genuinely unrecognized, or the user just
-// switched category and the old value doesn't exist in the new one), adds a
-// defensive "(unknown key)" option instead of silently substituting the
-// first entry — same behavior makeSelect had before the category split.
-function fillKeyValueOptions(valSelect, category, currentValue) {
-  valSelect.replaceChildren();
-  const list = KEY_CATEGORIES[category] || [];
-  for (const name of list) {
-    const opt = document.createElement('option');
-    opt.value = name;
-    opt.textContent = name;
-    if (name === currentValue) opt.selected = true;
-    valSelect.appendChild(opt);
-  }
-  if (currentValue != null && !list.includes(currentValue)) {
-    const opt = document.createElement('option');
-    opt.value = currentValue;
-    opt.textContent = currentValue + ' ' + I18N[currentLang].unknownKeySuffix;
-    opt.selected = true;
-    valSelect.appendChild(opt);
-  }
-}
-
-// Two-level key picker (v1.0.5): a small category <select> ("Basic" / "Media
-// Control") next to a value <select> populated from that category's list —
-// #{idPrefix}-cat and #{idPrefix}-val. Choosing a different category
-// repopulates the value select from scratch (defaulting to that category's
-// first entry, since the previous value generally won't exist in the new
-// category's list).
-// v1.0.7+combos: each picker also has Ctrl/Shift/Alt/Win toggle chips (the
-// saved value becomes e.g. "CTRL+SHIFT+Z") and a "Record" button that fills
-// the picker from a real key press in the browser.
-const MODIFIER_CHIPS = ['CTRL', 'SHIFT', 'ALT', 'WIN'];
-const MOD_ALIASES = { CONTROL: 'CTRL', LCTRL: 'CTRL', LSHIFT: 'SHIFT', LALT: 'ALT', LWIN: 'WIN' };
-const NO_MODIFIER_VALUES = ['PASSTHROUGH', 'RIGHT_CLICK'];
-
-function splitCombo(value) {
-  if (value == null) return { mods: [], base: null };
-  const parts = String(value).split('+').map(p => p.trim().toUpperCase());
-  if (parts.length < 2) return { mods: [], base: value };
+// ------------------------------------------------------------------ names
+const PRETTY = {
+  LEFT: '←', RIGHT: '→', UP: '↑', DOWN: '↓', SPACE: 'Space', ENTER: 'Enter', TAB: 'Tab', ESCAPE: 'Esc',
+  BACKSPACE: 'Backspace', LSHIFT: 'Shift', RSHIFT: 'R Shift', LCTRL: 'Ctrl', RCTRL: 'R Ctrl', LALT: 'Alt', RALT: 'R Alt',
+  HOME: 'Home', END: 'End', PAGEUP: 'Page Up', PAGEDOWN: 'Page Down', INSERT: 'Insert', DELETE: 'Delete',
+  MEDIA_PLAY_PAUSE: 'Play / Pause', MEDIA_STOP: 'Stop', MEDIA_NEXT: 'Next track', MEDIA_PREV: 'Previous track',
+  VOLUME_MUTE: 'Mute', VOLUME_DOWN: 'Volume −', VOLUME_UP: 'Volume +', RIGHT_CLICK: 'Right click',
+};
+const ARROW_WORD = { LEFT: 'Left', RIGHT: 'Right', UP: 'Up', DOWN: 'Down' };
+function split(v) {
+  const parts = String(v || '').split('+').map(s => s.trim().toUpperCase()).filter(Boolean);
+  if (parts.length < 2) return { mods: [], base: parts[0] || '' };
   const base = parts.pop();
-  return { mods: parts.map(m => MOD_ALIASES[m] || m), base };
+  const alias = { CONTROL: 'CTRL', LCTRL: 'CTRL', LSHIFT: 'SHIFT', LALT: 'ALT', LWIN: 'WIN' };
+  return { mods: parts.map(m => alias[m] || m), base };
+}
+function join(mods, base) {
+  const m = MODS.filter(x => mods.includes(x));
+  return m.length ? m.join('+') + '+' + base : base;
+}
+function pretty(v, control) {
+  if (!v) return '—';
+  if (v === 'PASSTHROUGH') {
+    if (control === 'wheel_up') return 'Scroll up';
+    if (control === 'wheel_down') return 'Scroll down';
+    if (control === 'middle_click') return 'Middle click';
+    if (control && control.startsWith('dpad_')) return 'Arrow ' + ARROW_WORD[control.slice(5).toUpperCase()].toLowerCase();
+    return 'Disabled';
+  }
+  const { mods, base } = split(v);
+  const b = mods.length && ARROW_WORD[base] ? ARROW_WORD[base] : (PRETTY[base] || base);
+  return mods.length ? mods.map(m => MOD_LABEL[m] || m).join('+') + '+' + b : b;
+}
+function isNone(v, control) { return v === 'PASSTHROUGH' && !(control && control in MOUSE) && !(control && control in DPAD); }
+
+// ------------------------------------------------------------------ helpers
+const $ = (s, el = document) => el.querySelector(s);
+function el(tag, props = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (k === 'class') e.className = v;
+    else if (k === 'text') e.textContent = v;
+    else if (k === 'html') e.innerHTML = v;
+    else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else if (v !== undefined && v !== null && v !== false) e.setAttribute(k, v === true ? '' : v);
+  }
+  for (const k of kids.flat()) if (k != null) e.append(k);
+  return e;
+}
+function toast(msg, err) {
+  const t = $('#toast');
+  t.textContent = msg;
+  t.className = 'toast show' + (err ? ' err' : '');
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => t.className = 'toast' + (err ? ' err' : ''), err ? 5000 : 2200);
+}
+function reachableLayers() {
+  if (cfg.hypershift_mode === 'modifier_key') return 1;
+  if (cfg.hypershift_switch_style === 'toggle') return cfg.hypershift_layer_count;
+  return 2;
+}
+function markDirty() {
+  const dirty = JSON.stringify(cfg) !== saved;
+  $('#save-btn').disabled = !dirty;
+  $('#revert-btn').style.visibility = dirty ? 'visible' : 'hidden';
+  const s = $('#save-state');
+  if (dirty) { s.className = 'dirty'; s.textContent = 'Unsaved changes'; }
+  else if (s.className === 'dirty') { s.className = ''; s.textContent = ''; }
 }
 
-// KeyboardEvent.code -> driver key name (null if the driver has no such key).
-function codeToKeyName(code) {
-  let m;
-  if ((m = /^Key([A-Z])$/.exec(code))) return m[1];
-  if ((m = /^Digit([0-9])$/.exec(code))) return m[1];
-  if ((m = /^F([0-9]{1,2})$/.exec(code)) && +m[1] >= 1 && +m[1] <= 24) return 'F' + m[1];
-  const named = {
-    ArrowLeft: 'LEFT', ArrowUp: 'UP', ArrowRight: 'RIGHT', ArrowDown: 'DOWN',
-    Space: 'SPACE', Enter: 'ENTER', NumpadEnter: 'ENTER', Tab: 'TAB', Escape: 'ESCAPE',
-    Backspace: 'BACKSPACE', Home: 'HOME', End: 'END', PageUp: 'PAGEUP',
-    PageDown: 'PAGEDOWN', Insert: 'INSERT', Delete: 'DELETE',
-    ShiftLeft: 'LSHIFT', ShiftRight: 'RSHIFT', ControlLeft: 'LCTRL', ControlRight: 'RCTRL',
-    AltLeft: 'LALT', AltRight: 'RALT',
-  };
-  return named[code] || null;
+// ------------------------------------------------------------------ getters/setters for controls
+function getBinding(id) {
+  if (id.startsWith('k')) return cfg[LAYER_FIELDS[layer]][+id.slice(1)];
+  return cfg[id];
 }
-// Fallback for events without a usable .code (some remote/virtual keyboards).
-function eventToKeyName(e) {
-  const fromCode = e.code ? codeToKeyName(e.code) : null;
-  if (fromCode) return fromCode;
+function setBinding(id, v) {
+  if (id.startsWith('k')) cfg[LAYER_FIELDS[layer]][+id.slice(1)] = v;
+  else cfg[id] = v;
+  renderDevice();
+  renderEditor();
+  markDirty();
+}
+
+// ------------------------------------------------------------------ device drawing
+function deviceBase(target) {
+  target.replaceChildren(
+    el('div', { class: 'shell' }), el('div', { class: 'palm' }), el('div', { class: 'thumb-shell' }),
+  );
+}
+function keyButton(cls, x, y, num, label, id, none, onclick) {
+  const b = el('button', { class: 'k ' + cls + (none ? ' none' : ''), style: `left:${x}px;top:${y}px`, 'data-id': id, onclick },
+    el('span', { class: 'num', text: num }),
+    el('span', { class: 'lbl' + (label.length > 9 ? ' long' : ''), text: label }));
+  b.title = label;
+  return b;
+}
+function renderDevice() {
+  const d = $('#device-keys');
+  deviceBase(d);
+  const field = cfg[LAYER_FIELDS[layer]];
+  for (let i = 0; i < 20; i++) {
+    const id = 'k' + i;
+    let p, cls = '';
+    if (i < 19) p = keyPos(i);
+    else { p = { x: 530, y: 360 }; cls = 'wide'; }
+    if (i === 19) p = { x: 548, y: 352 };
+    const b = keyButton(cls, p.x, p.y, String(i + 1).padStart(2, '0'), pretty(field[i]), id, isNone(field[i]), () => select(id));
+    if (selected === id) b.classList.add('sel');
+    d.append(b);
+  }
+  for (const [id, m] of Object.entries(MOUSE)) {
+    const b = keyButton(m.cls, m.x, m.y, '', pretty(cfg[id], id), id, false, () => select(id));
+    if (selected === id) b.classList.add('sel');
+    d.append(b);
+  }
+  d.append(el('div', { class: 'callout', style: 'left:510px;top:104px', text: 'Wheel' }));
+  // thumb button
+  const tl = cfg.hypershift_mode === 'modifier_key' ? pretty(cfg.hypershift_modifier_key) : 'Hyper shift';
+  const t = keyButton('round', 492, 252, '', tl, 'thumb', false, () => select('thumb'));
+  if (selected === 'thumb') t.classList.add('sel');
+  d.append(t);
+  // d-pad
+  const pad = el('div', { class: 'dpad' }, el('div', { class: 'ring' }));
+  for (const [id, dir] of Object.entries(DPAD)) {
+    const b = keyButton(dir, 0, 0, '', pretty(cfg[id], id), id, false, () => select(id));
+    b.style.left = b.style.top = '';
+    if (selected === id) b.classList.add('sel');
+    pad.append(b);
+  }
+  d.append(pad);
+  d.append(el('div', { class: 'callout', style: 'left:590px;top:182px', text: 'D-pad' }));
+
+  // layer buttons
+  const reach = reachableLayers();
+  document.querySelectorAll('#layer-seg button').forEach(b => {
+    const n = +b.dataset.layer;
+    b.setAttribute('aria-pressed', n === layer ? 'true' : 'false');
+    b.classList.toggle('unreachable', n >= reach);
+    b.style.display = n === 2 && reach < 3 && layer !== 2 ? 'none' : '';
+  });
+  const hints = [
+    'Standard layer: what each key does normally.',
+    cfg.hypershift_mode === 'modifier_key'
+      ? 'Not in use: the Hyper Response button is set to send a key.'
+      : cfg.hypershift_switch_style === 'toggle' ? 'Active after pressing the Hyper Response button.' : 'Active while you hold the Hyper Response button.',
+    reach >= 3 ? 'Active after pressing the Hyper Response button twice.' : 'Not in use: set the Hyper Response button to toggle 3 layers.',
+  ];
+  $('#layer-hint').textContent = hints[layer];
+}
+
+// ------------------------------------------------------------------ editor
+let recorder = null;
+let keyFilter = { q: '', cat: 'all' };
+function categorize(n) {
+  if (/^[A-Z]$/.test(n)) return 'letters';
+  if (/^[0-9]$/.test(n)) return 'numbers';
+  if (/^F\d+$/.test(n)) return 'fkeys';
+  if (['LEFT', 'RIGHT', 'UP', 'DOWN', 'HOME', 'END', 'PAGEUP', 'PAGEDOWN'].includes(n)) return 'nav';
+  if (['LSHIFT', 'RSHIFT', 'LCTRL', 'RCTRL', 'LALT', 'RALT'].includes(n)) return 'mods';
+  if (keyOptions.media.includes(n)) return 'media';
+  if (['PASSTHROUGH', 'RIGHT_CLICK'].includes(n)) return null;
+  return 'edit';
+}
+const CATS = [['all', 'All'], ['letters', 'A–Z'], ['numbers', '0–9'], ['fkeys', 'F1–F24'], ['nav', 'Arrows & nav'], ['edit', 'Editing'], ['mods', 'Modifiers'], ['media', 'Media']];
+
+function select(id) {
+  stopRecording();
+  selected = id;
+  renderDevice();
+  renderEditor();
+}
+
+function renderEditor() {
+  const side = $('#key-editor');
+  if (selected === 'thumb') { renderThumbEditor(side); return; }
+  const id = selected;
+  const v = getBinding(id);
+  const { mods, base } = split(v);
+  const isKey = id.startsWith('k');
+  const where = isKey ? `Key ${String(+id.slice(1) + 1).padStart(2, '0')}` : CONTROL_NAMES[id];
+  const layerName = isKey ? ['Standard', 'Hypershift', 'Hypershift 2'][layer] + ' layer' : 'All layers';
+
+  const cur = el('div', { class: 'current' },
+    el('div', { class: 'val' + (isNone(v, id) ? ' none' : ''), text: pretty(v, id) }));
+
+  const rec = el('button', { class: 'rec', onclick: () => recorder ? stopRecording() : startRecording(rec) },
+    el('span', { class: 'dot' }), el('span', { text: 'Record a key or shortcut' }));
+
+  const noMods = ['PASSTHROUGH', 'RIGHT_CLICK'].includes(v);
+  const modRow = el('div', { class: 'mods' }, MODS.map(m => el('button', {
+    class: 'chip', 'aria-pressed': mods.includes(m) ? 'true' : 'false', disabled: noMods,
+    onclick: () => {
+      const next = mods.includes(m) ? mods.filter(x => x !== m) : [...mods, m];
+      setBinding(id, join(next, base));
+    },
+  }, MOD_LABEL[m])));
+
+  // special choices
+  const specials = [];
+  if (id in MOUSE || id in DPAD) {
+    specials.push(['PASSTHROUGH', id in MOUSE ? (id === 'middle_click' ? 'Normal middle click' : 'Normal scrolling') : 'Normal arrow key', 'Works like it does without the driver']);
+  } else {
+    specials.push(['PASSTHROUGH', 'Disabled', 'The key does nothing']);
+  }
+  if (id === 'middle_click') specials.push(['RIGHT_CLICK', 'Right click', 'Clicking the wheel right-clicks']);
+  const specialBox = el('div', { class: 'special' }, specials.map(([val, t, sub]) => el('button', {
+    class: v === val ? 'on' : '', onclick: () => setBinding(id, val),
+  }, el('b', { text: t }), el('span', { text: sub }))));
+
+  // key list
+  const search = el('input', { class: 'search', placeholder: 'Search keys…', value: keyFilter.q });
+  const cats = el('div', { class: 'cats' }, CATS.map(([c, t]) => el('button', {
+    class: 'chip', 'aria-pressed': keyFilter.cat === c ? 'true' : 'false',
+    onclick: () => { keyFilter.cat = c; renderEditor(); },
+  }, t)));
+  const grid = el('div', { class: 'keys-grid' });
+  const fillGrid = () => {
+    grid.replaceChildren();
+    const q = keyFilter.q.trim().toLowerCase();
+    for (const n of [...keyOptions.basic, ...keyOptions.media]) {
+      const c = categorize(n);
+      if (!c) continue;
+      if (keyFilter.cat !== 'all' && c !== keyFilter.cat) continue;
+      const label = PRETTY[n] && n.length > 1 ? (ARROW_WORD[n] ? ARROW_WORD[n] + ' ' + PRETTY[n] : PRETTY[n]) : n;
+      if (q && !n.toLowerCase().includes(q) && !label.toLowerCase().includes(q)) continue;
+      grid.append(el('button', {
+        class: (base === n && !noMods ? 'on' : '') + (label.length > 8 ? ' wide' : ''), title: n,
+        onclick: () => setBinding(id, join(noMods ? [] : mods, n)),
+      }, label));
+    }
+    if (!grid.children.length) grid.append(el('p', { class: 'note', text: 'No keys match.' }));
+  };
+  search.addEventListener('input', () => { keyFilter.q = search.value; fillGrid(); });
+  fillGrid();
+
+  const parts = [
+    el('div', { class: 'eyebrow', text: layerName }),
+    el('h2', { text: where }),
+    cur, rec,
+    el('section', {}, el('label', { class: 'head', text: 'Hold with' }), modRow),
+    el('section', {}, el('label', { class: 'head', text: 'Special' }), specialBox),
+    el('section', {}, el('label', { class: 'head', text: 'Key' }), search, cats, grid),
+  ];
+  if (isKey && layer >= reachableLayers()) {
+    parts.splice(3, 0, el('p', { class: 'note warn', text: 'This layer isn\'t reachable with the current Hyper Response button setting.' }));
+  }
+  side.replaceChildren(...parts);
+}
+
+function renderThumbEditor(side) {
+  const mode = cfg.hypershift_mode, style = cfg.hypershift_switch_style;
+  const option = (val, title, sub, on, fn) => el('button', { class: on ? 'on' : '', onclick: fn }, el('b', { text: title }), el('span', { text: sub }));
+  const update = (patch) => { Object.assign(cfg, patch); if (layer >= reachableLayers()) layer = 0; renderDevice(); renderEditor(); markDirty(); };
+  const parts = [
+    el('div', { class: 'eyebrow', text: 'Thumb button' }),
+    el('h2', { text: 'Hyper Response button' }),
+    el('section', {}, el('label', { class: 'head', text: 'What it does' }), el('div', { class: 'special' },
+      option('hold', 'Hypershift while held', 'Hold it to use the Hypershift layer', mode === 'layer_switch' && style === 'momentary',
+        () => update({ hypershift_mode: 'layer_switch', hypershift_switch_style: 'momentary' })),
+      option('toggle', 'Switch layers on press', 'Each press moves to the next layer', mode === 'layer_switch' && style === 'toggle',
+        () => update({ hypershift_mode: 'layer_switch', hypershift_switch_style: 'toggle' })),
+      option('key', 'Send a key', 'Works like a normal key, no layers', mode === 'modifier_key',
+        () => update({ hypershift_mode: 'modifier_key' })),
+    )),
+  ];
+  if (mode === 'layer_switch' && style === 'toggle') {
+    parts.push(el('section', {}, el('label', { class: 'head', text: 'Number of layers' }),
+      el('div', { class: 'seg' }, [2, 3].map(n => el('button', {
+        'aria-pressed': cfg.hypershift_layer_count === n ? 'true' : 'false',
+        onclick: () => update({ hypershift_layer_count: n }),
+      }, n === 2 ? 'Standard + Hypershift' : 'Standard + 2 Hypershift')))));
+  }
+  if (mode === 'modifier_key') {
+    const { base } = split(cfg.hypershift_modifier_key);
+    parts.push(el('section', {}, el('label', { class: 'head', text: 'Key to send' }),
+      el('div', { class: 'keys-grid' }, ['LALT', 'LCTRL', 'LSHIFT', 'SPACE', 'TAB', 'ESCAPE', 'ENTER', 'RALT'].map(n => el('button', {
+        class: base === n ? 'on' : '', onclick: () => update({ hypershift_modifier_key: n }),
+      }, PRETTY[n] || n)))));
+  }
+  parts.push(el('p', { class: 'note', text: 'The Hypershift layers are edited with the Standard / Hypershift switch above the keypad.' }));
+  side.replaceChildren(...parts);
+}
+
+// ------------------------------------------------------------------ recording
+function codeToName(e) {
+  const c = e.code || '';
+  let m;
+  if ((m = /^Key([A-Z])$/.exec(c))) return m[1];
+  if ((m = /^(?:Digit|Numpad)([0-9])$/.exec(c))) return m[1];
+  if ((m = /^F(\d{1,2})$/.exec(c)) && +m[1] >= 1 && +m[1] <= 24) return 'F' + m[1];
+  const named = {
+    ArrowLeft: 'LEFT', ArrowUp: 'UP', ArrowRight: 'RIGHT', ArrowDown: 'DOWN', Space: 'SPACE', Enter: 'ENTER', NumpadEnter: 'ENTER',
+    Tab: 'TAB', Escape: 'ESCAPE', Backspace: 'BACKSPACE', Home: 'HOME', End: 'END', PageUp: 'PAGEUP', PageDown: 'PAGEDOWN',
+    Insert: 'INSERT', Delete: 'DELETE', ShiftLeft: 'LSHIFT', ShiftRight: 'RSHIFT', ControlLeft: 'LCTRL', ControlRight: 'RCTRL',
+    AltLeft: 'LALT', AltRight: 'RALT', MediaPlayPause: 'MEDIA_PLAY_PAUSE', MediaStop: 'MEDIA_STOP', MediaTrackNext: 'MEDIA_NEXT',
+    MediaTrackPrevious: 'MEDIA_PREV', AudioVolumeMute: 'VOLUME_MUTE', AudioVolumeDown: 'VOLUME_DOWN', AudioVolumeUp: 'VOLUME_UP',
+  };
+  if (named[c]) return named[c];
   const k = e.key || '';
   if (/^[a-zA-Z0-9]$/.test(k)) return k.toUpperCase();
-  if (/^F([1-9]|1[0-9]|2[0-4])$/.test(k)) return k;
-  const named = {
-    ArrowLeft: 'LEFT', ArrowUp: 'UP', ArrowRight: 'RIGHT', ArrowDown: 'DOWN', ' ': 'SPACE',
-    Enter: 'ENTER', Tab: 'TAB', Escape: 'ESCAPE', Backspace: 'BACKSPACE', Home: 'HOME',
-    End: 'END', PageUp: 'PAGEUP', PageDown: 'PAGEDOWN', Insert: 'INSERT', Delete: 'DELETE',
-    Shift: 'LSHIFT', Control: 'LCTRL', Alt: 'LALT',
+  const byKey = { ' ': 'SPACE', Enter: 'ENTER', Tab: 'TAB', Escape: 'ESCAPE', Backspace: 'BACKSPACE', ArrowLeft: 'LEFT', ArrowUp: 'UP', ArrowRight: 'RIGHT', ArrowDown: 'DOWN', Shift: 'LSHIFT', Control: 'LCTRL', Alt: 'LALT', Delete: 'DELETE' };
+  return byKey[k] || null;
+}
+const isModKey = e => ['Shift', 'Control', 'Alt', 'Meta'].includes(e.key);
+function startRecording(btn) {
+  const id = selected;
+  btn.classList.add('on');
+  btn.lastChild.textContent = 'Press a key or shortcut… (click to cancel)';
+  let lastMod = null;
+  const down = e => {
+    e.preventDefault(); e.stopPropagation();
+    if (isModKey(e)) { lastMod = e.code || e.key; return; }
+    const n = codeToName(e);
+    if (!n) return;
+    const held = [];
+    if (e.ctrlKey) held.push('CTRL');
+    if (e.shiftKey) held.push('SHIFT');
+    if (e.altKey) held.push('ALT');
+    if (e.metaKey) held.push('WIN');
+    stopRecording();
+    setBinding(id, join(held, n));
   };
-  return named[k] || null;
+  const up = e => {
+    e.preventDefault(); e.stopPropagation();
+    if (isModKey(e) && (e.code || e.key) === lastMod && !e.ctrlKey && !e.shiftKey && !e.altKey && !e.metaKey) {
+      const n = codeToName(e);
+      if (n) { stopRecording(); setBinding(id, n); }
+    }
+  };
+  window.addEventListener('keydown', down, true);
+  window.addEventListener('keyup', up, true);
+  recorder = () => {
+    window.removeEventListener('keydown', down, true);
+    window.removeEventListener('keyup', up, true);
+    btn.classList.remove('on');
+    btn.lastChild.textContent = 'Record a key or shortcut';
+  };
 }
-function isModifierEvent(e) {
-  return MODIFIER_CODES.includes(e.code) || ['Shift', 'Control', 'Alt', 'Meta'].includes(e.key);
-}
-const MODIFIER_CODES = ['ShiftLeft', 'ShiftRight', 'ControlLeft', 'ControlRight', 'AltLeft', 'AltRight', 'MetaLeft', 'MetaRight'];
+function stopRecording() { if (recorder) { const r = recorder; recorder = null; r(); } }
 
-let activeRecorder = null; // { stop() } of the picker currently recording
-
-function makeKeyPicker(idPrefix, currentValue) {
-  const wrap = document.createElement('span');
-  wrap.className = 'key-picker';
-  const { mods, base } = splitCombo(currentValue);
-
-  const catSelect = document.createElement('select');
-  catSelect.className = 'key-cat';
-  catSelect.id = idPrefix + '-cat';
-  const catBasic = document.createElement('option');
-  catBasic.value = 'basic';
-  catBasic.dataset.i18n = 'catBasic';
-  catBasic.textContent = I18N[currentLang].catBasic;
-  const catMedia = document.createElement('option');
-  catMedia.value = 'media';
-  catMedia.dataset.i18n = 'catMedia';
-  catMedia.textContent = I18N[currentLang].catMedia;
-  catSelect.append(catBasic, catMedia);
-  catSelect.value = categoryOf(base);
-
-  const valSelect = document.createElement('select');
-  valSelect.className = 'key-val';
-  valSelect.id = idPrefix + '-val';
-  fillKeyValueOptions(valSelect, catSelect.value, base);
-
-  const modsRow = document.createElement('span');
-  modsRow.className = 'key-mods';
-  const chips = {};
-  for (const mod of MODIFIER_CHIPS) {
-    const chip = document.createElement('button');
-    chip.type = 'button';
-    chip.className = 'mod-chip';
-    chip.id = idPrefix + '-mod-' + mod.toLowerCase();
-    chip.textContent = mod === 'CTRL' ? 'Ctrl' : mod[0] + mod.slice(1).toLowerCase();
-    chip.setAttribute('aria-pressed', mods.includes(mod) ? 'true' : 'false');
-    chip.addEventListener('click', () => {
-      chip.setAttribute('aria-pressed', chip.getAttribute('aria-pressed') === 'true' ? 'false' : 'true');
-    });
-    chips[mod] = chip;
-    modsRow.appendChild(chip);
+// ------------------------------------------------------------------ actuation tab
+let calibTimer = null;
+const liveDepth = new Array(20).fill(0);
+const maxDepth = new Array(20).fill(0);
+function renderSenseDevice() {
+  const d = $('#device-sense');
+  deviceBase(d);
+  for (let i = 0; i < 20; i++) {
+    const p = i < 19 ? keyPos(i) : { x: 548, y: 352 };
+    const ov = cfg.per_key_t_on[i] != null;
+    const on = ov ? cfg.per_key_t_on[i] : cfg.t_on;
+    const b = keyButton(i === 19 ? 'wide' : '', p.x, p.y, String(i + 1).padStart(2, '0'),
+      calibTimer ? `${liveDepth[i]}` : `${Math.round(on / 255 * 100)}%`, 's' + i, !ov && !calibTimer, () => { senseSel = senseSel === i ? null : i; renderSenseDevice(); renderSenseEditor(); });
+    b.prepend(el('div', { class: 'bar', id: 'bar-' + i, style: `height:${(calibTimer ? liveDepth[i] : on) / 255 * 100}%` }));
+    if (ov) b.append(el('span', { class: 'ov', text: 'CUSTOM' }));
+    if (senseSel === i) b.classList.add('sel');
+    b.title = calibTimer ? `Now ${liveDepth[i]}, deepest ${maxDepth[i]}` : `Press point ${on}/255`;
+    d.append(b);
   }
-
-  const syncChipAvailability = () => {
-    const noMods = NO_MODIFIER_VALUES.includes(valSelect.value);
-    for (const chip of Object.values(chips)) {
-      chip.disabled = noMods;
-      if (noMods) chip.setAttribute('aria-pressed', 'false');
+  d.append(el('div', { class: 'callout', style: 'left:500px;top:250px;width:200px;text-transform:none;letter-spacing:0;font-size:12px',
+    text: calibTimer ? 'Live: press keys on the keypad to see how deep they go.' : 'Bars show each key\'s press point.' }));
+}
+function rangeField(label, min, max, value, onchange) {
+  const r = el('input', { type: 'range', min, max, value });
+  const n = el('input', { type: 'number', min, max, value });
+  r.addEventListener('input', () => { n.value = r.value; onchange(+r.value); });
+  n.addEventListener('change', () => { const v = Math.max(min, Math.min(max, +n.value || 0)); n.value = r.value = v; onchange(v); });
+  return el('div', { class: 'field' }, el('span', { text: label }), el('div', { class: 'range' }, r, n));
+}
+function senseChanged() { markDirty(); renderSenseDevice(); }
+function renderSenseEditor() {
+  const side = $('#sense-editor');
+  const parts = [];
+  if (senseSel == null) {
+    parts.push(el('div', { class: 'eyebrow', text: 'All keys' }), el('h2', { text: 'Default actuation' }),
+      el('section', {},
+        rangeField('Press point (0–255)', 1, 255, cfg.t_on, v => { cfg.t_on = v; senseChanged(); }),
+        rangeField('Release point (0–254)', 0, 254, cfg.t_off, v => { cfg.t_off = v; senseChanged(); }),
+        el('p', { class: 'note', text: 'A key counts as pressed once it goes deeper than the press point, and released once it comes back above the release point. Lower numbers = lighter touch. The release point must be lower than the press point.' })),
+      el('p', { class: 'note', text: 'Click a key on the left to give it its own setting.' }));
+  } else {
+    const i = senseSel;
+    const ov = cfg.per_key_t_on[i] != null;
+    const tog = el('input', { type: 'checkbox', checked: ov || null });
+    tog.addEventListener('change', () => {
+      cfg.per_key_t_on[i] = tog.checked ? cfg.t_on : null;
+      cfg.per_key_t_off[i] = tog.checked ? cfg.t_off : null;
+      senseChanged(); renderSenseEditor();
+    });
+    parts.push(el('div', { class: 'eyebrow', text: 'Key actuation' }), el('h2', { text: 'Key ' + String(i + 1).padStart(2, '0') }),
+      el('section', {}, el('label', { class: 'toggle' }, tog, 'Use its own setting')));
+    if (ov) {
+      parts.push(el('section', {},
+        rangeField('Press point', 1, 255, cfg.per_key_t_on[i], v => { cfg.per_key_t_on[i] = v; senseChanged(); }),
+        rangeField('Release point', 0, 254, cfg.per_key_t_off[i], v => { cfg.per_key_t_off[i] = v; senseChanged(); })));
+    } else {
+      parts.push(el('p', { class: 'note', text: `Uses the default: press ${cfg.t_on}, release ${cfg.t_off}.` }));
     }
-  };
-  syncChipAvailability();
-  valSelect.addEventListener('change', syncChipAvailability);
-
-  const recBtn = document.createElement('button');
-  recBtn.type = 'button';
-  recBtn.className = 'rec-btn';
-  recBtn.dataset.i18n = 'btnRecord';
-  recBtn.textContent = I18N[currentLang].btnRecord;
-  recBtn.title = I18N[currentLang].recordTitle;
-  modsRow.appendChild(recBtn);
-
-  const setValue = (newMods, newBase) => {
-    catSelect.value = categoryOf(newBase);
-    fillKeyValueOptions(valSelect, catSelect.value, newBase);
-    for (const mod of MODIFIER_CHIPS) {
-      chips[mod].setAttribute('aria-pressed', newMods.includes(mod) ? 'true' : 'false');
-    }
-    syncChipAvailability();
-  };
-
-  const startRecording = () => {
-    if (activeRecorder) activeRecorder.stop();
-    let lastModifierCode = null;
-    const onKeyDown = (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      if (isModifierEvent(e)) {
-        lastModifierCode = e.code || e.key;
-        return;
+    if (maxDepth[i]) parts.push(el('p', { class: 'note', text: `Deepest press seen: ${maxDepth[i]}.` }));
+    parts.push(el('button', { class: 'btn', style: 'margin-top:16px', onclick: () => { senseSel = null; renderSenseDevice(); renderSenseEditor(); } }, 'Back to all keys'));
+  }
+  side.replaceChildren(...parts);
+}
+async function toggleCalib() {
+  const btn = $('#calib-btn');
+  if (calibTimer) {
+    clearInterval(calibTimer); calibTimer = null;
+    btn.textContent = 'Show live key depth';
+    fetch('/api/calibration/stop', { method: 'POST' }).catch(() => {});
+    renderSenseDevice();
+    return;
+  }
+  try { await fetch('/api/calibration/start', { method: 'POST' }); } catch (e) { toast('Couldn\'t reach the driver', true); return; }
+  calibTimer = setInterval(pollCalib, 120);
+  btn.textContent = 'Stop live view';
+  renderSenseDevice();
+}
+async function pollCalib() {
+  try {
+    const d = await (await fetch('/api/calibration/live')).json();
+    if (!d.active) { toggleCalib(); return; }
+    d.depths.forEach((v, i) => {
+      liveDepth[i] = v; maxDepth[i] = Math.max(maxDepth[i], v);
+      const bar = document.getElementById('bar-' + i);
+      if (bar) {
+        bar.style.height = (v / 255 * 100) + '%';
+        bar.parentElement.querySelector('.lbl').textContent = v;
       }
-      const name = eventToKeyName(e);
-      if (!name) return; // a key the driver can't send: keep listening
-      const held = [];
-      if (e.ctrlKey) held.push('CTRL');
-      if (e.shiftKey) held.push('SHIFT');
-      if (e.altKey) held.push('ALT');
-      if (e.metaKey) held.push('WIN');
-      setValue(held, name);
-      stop();
-    };
-    const onKeyUp = (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      // A lone modifier pressed and released: assign that modifier key itself.
-      if (isModifierEvent(e) && (e.code || e.key) === lastModifierCode
-          && !e.ctrlKey && !e.shiftKey && !e.altKey && !e.metaKey) {
-        const name = eventToKeyName(e);
-        if (name) { setValue([], name); stop(); }
-      }
-    };
-    const stop = () => {
-      window.removeEventListener('keydown', onKeyDown, true);
-      window.removeEventListener('keyup', onKeyUp, true);
-      recBtn.classList.remove('recording');
-      recBtn.textContent = I18N[currentLang].btnRecord;
-      if (activeRecorder && activeRecorder.btn === recBtn) activeRecorder = null;
-    };
-    window.addEventListener('keydown', onKeyDown, true);
-    window.addEventListener('keyup', onKeyUp, true);
-    recBtn.classList.add('recording');
-    recBtn.textContent = I18N[currentLang].recordingPrompt;
-    activeRecorder = { stop, btn: recBtn };
-  };
-
-  recBtn.addEventListener('click', () => {
-    if (activeRecorder && activeRecorder.btn === recBtn) activeRecorder.stop();
-    else startRecording();
-  });
-
-  catSelect.addEventListener('change', () => {
-    fillKeyValueOptions(valSelect, catSelect.value, null);
-    syncChipAvailability();
-  });
-
-  wrap.append(catSelect, valSelect, modsRow);
-  return wrap;
+    });
+  } catch (e) { /* next poll retries */ }
 }
 
-function fillSlot(slotId, idPrefix, value) {
-  const slot = document.getElementById(slotId);
-  slot.replaceChildren(makeKeyPicker(idPrefix, value));
+// ------------------------------------------------------------------ lighting tab
+const EFFECTS = [
+  ['none', 'Don\'t change', 'Leave the lighting as it is'],
+  ['off', 'Off', 'All LEDs off'],
+  ['static', 'Static', 'One solid color'],
+  ['breathing', 'Breathing', 'Fades in and out'],
+  ['spectrum', 'Spectrum', 'Cycles through colors'],
+  ['wave', 'Wave', 'Rainbow sweeping across'],
+  ['reactive', 'Reactive', 'Keys light up when pressed'],
+];
+function renderLighting() {
+  const e = cfg.lighting_effect;
+  const color = '#' + cfg.lighting_color;
+  $('#effect-cards').replaceChildren(...EFFECTS.map(([v, t, s]) => {
+    const sw = el('div', { class: 'swatch sw-' + v });
+    if (['static', 'breathing', 'reactive'].includes(v)) sw.style.background = color;
+    if (v === 'none') sw.style.background = 'repeating-linear-gradient(45deg, #2a2c35 0 6px, #22232b 6px 12px)';
+    return el('button', { class: 'card' + (e === v ? ' on' : ''), onclick: () => { cfg.lighting_effect = v; renderLighting(); markDirty(); } },
+      sw, el('b', { text: t }), el('span', { text: s }));
+  }));
+  $('#light-title').textContent = EFFECTS.find(x => x[0] === e)[1];
+  const show = (id, on) => $(id).style.display = on ? '' : 'none';
+  show('#f-color', ['static', 'breathing', 'reactive'].includes(e));
+  show('#f-bright', !['none', 'off'].includes(e));
+  show('#f-dir', e === 'wave');
+  show('#f-speed', e === 'reactive');
+  show('#l-none-note', e === 'none');
+  $('#l-color').value = color;
+  $('#l-bright').value = $('#l-bright-r').value = cfg.lighting_brightness;
+  document.querySelectorAll('#l-dir button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === cfg.lighting_wave_direction ? 'true' : 'false'));
+  document.querySelectorAll('#l-speed button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.v === cfg.lighting_reactive_speed ? 'true' : 'false'));
+  $('#li-on').checked = cfg.layer_indicator_enabled;
+  show('#f-li-color', cfg.layer_indicator_enabled);
+  document.querySelectorAll('#li-color button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === cfg.layer_indicator_color ? 'true' : 'false'));
+}
+function wireLighting() {
+  const set = patch => { Object.assign(cfg, patch); renderLighting(); markDirty(); };
+  $('#l-color').addEventListener('input', e => set({ lighting_color: e.target.value.slice(1).toUpperCase() }));
+  $('#l-bright-r').addEventListener('input', e => set({ lighting_brightness: +e.target.value }));
+  $('#l-bright').addEventListener('change', e => set({ lighting_brightness: Math.max(0, Math.min(255, +e.target.value || 0)) }));
+  document.querySelectorAll('#l-dir button').forEach(b => b.addEventListener('click', () => set({ lighting_wave_direction: b.dataset.v })));
+  document.querySelectorAll('#l-speed button').forEach(b => b.addEventListener('click', () => set({ lighting_reactive_speed: +b.dataset.v })));
+  $('#li-on').addEventListener('change', e => set({ layer_indicator_enabled: e.target.checked }));
+  document.querySelectorAll('#li-color button').forEach(b => b.addEventListener('click', () => set({ layer_indicator_color: b.dataset.v })));
 }
 
-function pickerValue(idPrefix) {
-  const base = document.getElementById(idPrefix + '-val').value;
-  const mods = MODIFIER_CHIPS.filter(mod => {
-    const chip = document.getElementById(idPrefix + '-mod-' + mod.toLowerCase());
-    return chip && !chip.disabled && chip.getAttribute('aria-pressed') === 'true';
-  });
-  return mods.length ? mods.join('+') + '+' + base : base;
+// ------------------------------------------------------------------ save / load
+function renderAll() {
+  if (layer >= 3) layer = 0;
+  renderDevice(); renderEditor(); renderSenseDevice(); renderSenseEditor(); renderLighting(); markDirty();
 }
-
-async function init() {
-  const [options, config, versionInfo] = await Promise.all([
+async function load() {
+  const [opts, conf, ver] = await Promise.all([
     fetch('/api/key-options').then(r => r.json()),
     fetch('/api/config').then(r => r.json()),
     fetch('/api/version').then(r => r.json()).catch(() => null),
   ]);
-  KEY_CATEGORIES = options;
-  applyLanguage(config.language || 'en');
-  if (versionInfo && versionInfo.version) {
-    document.getElementById('version-tag').textContent = 'v' + versionInfo.version;
-  }
-
-  const tbody = document.getElementById('analog-body');
-  const rows = [];
-  for (let i = 0; i < 20; i++) {
-    const label = 'key' + String(i + 1).padStart(2, '0');
-    const tr = document.createElement('tr');
-    const tdLabel = document.createElement('td');
-    tdLabel.textContent = label;
-    const tdDefault = document.createElement('td');
-    const tdLayer1 = document.createElement('td');
-    tdLayer1.dataset.layer = '1';
-    const tdLayer2 = document.createElement('td');
-    tdLayer2.dataset.layer = '2';
-    tdDefault.appendChild(makeKeyPicker('analog-default-' + i, config.keys_default[i]));
-    tdLayer1.appendChild(makeKeyPicker('analog-layer1-' + i, config.keys_layer1[i]));
-    tdLayer2.appendChild(makeKeyPicker('analog-layer2-' + i, config.keys_layer2[i]));
-    tr.append(tdLabel, tdDefault, tdLayer1, tdLayer2);
-    rows.push(tr);
-  }
-  tbody.replaceChildren(...rows);
-
-  document.getElementById('hypershift-mode').value = config.hypershift_mode;
-  document.getElementById('hypershift-switch-style').value = config.hypershift_switch_style;
-  document.getElementById('hypershift-layer-count').value = String(config.hypershift_layer_count);
-  fillSlot('slot-hypershift-modifier-key', 'hypershift-modifier-key', config.hypershift_modifier_key);
-  updateHypershiftFieldVisibility();
-
-  fillSlot('slot-dpad-left', 'dpad-left', config.dpad_left);
-  fillSlot('slot-dpad-up', 'dpad-up', config.dpad_up);
-  fillSlot('slot-dpad-right', 'dpad-right', config.dpad_right);
-  fillSlot('slot-dpad-down', 'dpad-down', config.dpad_down);
-  fillSlot('slot-wheel-up', 'wheel-up', config.wheel_up);
-  fillSlot('slot-wheel-down', 'wheel-down', config.wheel_down);
-  fillSlot('slot-middle-click', 'middle-click', config.middle_click);
-
-  document.getElementById('t-on').value = config.t_on;
-  document.getElementById('t-off').value = config.t_off;
-  buildPerKeyActuationTable(config);
-
-  document.getElementById('lighting-effect').value = config.lighting_effect;
-  document.getElementById('lighting-color').value = '#' + config.lighting_color;
-  document.getElementById('lighting-brightness').value = config.lighting_brightness;
-  document.getElementById('lighting-direction').value = config.lighting_wave_direction;
-  document.getElementById('lighting-speed').value = config.lighting_reactive_speed;
-  updateLightingFieldVisibility();
-
-  document.getElementById('layer-indicator-enabled').checked = config.layer_indicator_enabled;
-  document.getElementById('layer-indicator-color').value = config.layer_indicator_color;
+  keyOptions = opts;
+  conf.language = 'en';
+  cfg = conf;
+  saved = JSON.stringify(cfg);
+  if (ver && ver.version) $('#version').textContent = 'v' + ver.version;
+  renderAll();
 }
-
-function buildPerKeyActuationTable(config) {
-  const tbody = document.getElementById('perkey-body');
-  const rows = [];
-  for (let i = 0; i < 20; i++) {
-    const label = 'key' + String(i + 1).padStart(2, '0');
-    const hasOverride = config.per_key_t_on[i] != null && config.per_key_t_off[i] != null;
-
-    const tr = document.createElement('tr');
-
-    const tdLabel = document.createElement('td');
-    tdLabel.textContent = label;
-
-    const tdDepth = document.createElement('td');
-    const barWrap = document.createElement('span');
-    barWrap.className = 'depth-bar-wrap';
-    const bar = document.createElement('div');
-    bar.className = 'depth-bar';
-    bar.id = 'depth-bar-' + i;
-    barWrap.appendChild(bar);
-    const depthNum = document.createElement('span');
-    depthNum.id = 'depth-num-' + i;
-    depthNum.textContent = '0';
-    tdDepth.append(barWrap, depthNum);
-
-    const tdMax = document.createElement('td');
-    tdMax.id = 'depth-max-' + i;
-    tdMax.textContent = '0';
-
-    const tdEnable = document.createElement('td');
-    const enableCheckbox = document.createElement('input');
-    enableCheckbox.type = 'checkbox';
-    enableCheckbox.id = 'perkey-enable-' + i;
-    enableCheckbox.checked = hasOverride;
-    tdEnable.appendChild(enableCheckbox);
-
-    const tdTon = document.createElement('td');
-    const tonInput = document.createElement('input');
-    tonInput.type = 'number';
-    tonInput.min = 1;
-    tonInput.max = 255;
-    tonInput.id = 'perkey-ton-' + i;
-    tonInput.value = hasOverride ? config.per_key_t_on[i] : config.t_on;
-    tonInput.disabled = !hasOverride;
-    tdTon.appendChild(tonInput);
-
-    const tdToff = document.createElement('td');
-    const toffInput = document.createElement('input');
-    toffInput.type = 'number';
-    toffInput.min = 0;
-    toffInput.max = 254;
-    toffInput.id = 'perkey-toff-' + i;
-    toffInput.value = hasOverride ? config.per_key_t_off[i] : config.t_off;
-    toffInput.disabled = !hasOverride;
-    tdToff.appendChild(toffInput);
-
-    enableCheckbox.addEventListener('change', () => {
-      tonInput.disabled = !enableCheckbox.checked;
-      toffInput.disabled = !enableCheckbox.checked;
-    });
-
-    tr.append(tdLabel, tdDepth, tdMax, tdEnable, tdTon, tdToff);
-    rows.push(tr);
-  }
-  tbody.replaceChildren(...rows);
-}
-
-let calibrationTimer = null;
-const observedMax = new Array(20).fill(0);
-
-function updateCalibButtonText() {
-  const btn = document.getElementById('calib-toggle-btn');
-  btn.textContent = calibrationTimer ? I18N[currentLang].btnCalibStop : I18N[currentLang].btnCalibStart;
-}
-
-async function toggleCalibration() {
-  const status = document.getElementById('calib-status');
-
-  if (calibrationTimer) {
-    clearInterval(calibrationTimer);
-    calibrationTimer = null;
-    updateCalibButtonText();
-    status.textContent = '';
-    try {
-      await fetch('/api/calibration/stop', { method: 'POST' });
-    } catch (e) {
-      // best-effort; the server times out on its own after 10 minutes regardless
-    }
-    return;
-  }
-
-  try {
-    await fetch('/api/calibration/start', { method: 'POST' });
-  } catch (e) {
-    status.textContent = I18N[currentLang].statusNetworkErrorPrefix + e;
-    return;
-  }
-  calibrationTimer = setInterval(pollCalibration, 150);
-  updateCalibButtonText();
-  status.textContent = I18N[currentLang].calibPromptPressKeys;
-}
-
-async function pollCalibration() {
-  try {
-    const res = await fetch('/api/calibration/live');
-    const data = await res.json();
-    if (!data.active) {
-      clearInterval(calibrationTimer);
-      calibrationTimer = null;
-      updateCalibButtonText();
-      document.getElementById('calib-status').textContent = I18N[currentLang].calibTimeoutMsg;
-      return;
-    }
-    for (let i = 0; i < 20 && i < data.depths.length; i++) {
-      const depth = data.depths[i];
-      observedMax[i] = Math.max(observedMax[i], depth);
-      document.getElementById('depth-num-' + i).textContent = depth;
-      document.getElementById('depth-bar-' + i).style.width = (depth / 255 * 100) + '%';
-      document.getElementById('depth-max-' + i).textContent = observedMax[i];
-    }
-  } catch (e) {
-    // transient network hiccup; the next poll retries on its own
-  }
-}
-
-function updateLightingFieldVisibility() {
-  const effect = document.getElementById('lighting-effect').value;
-  const setVisible = (id, visible) => {
-    document.getElementById(id).style.display = visible ? '' : 'none';
-  };
-  setVisible('lighting-color-field', ['static', 'breathing', 'reactive'].includes(effect));
-  setVisible('lighting-brightness-field', effect !== 'none');
-  setVisible('lighting-direction-field', effect === 'wave');
-  setVisible('lighting-speed-field', effect === 'reactive');
-}
-
-function updateHypershiftFieldVisibility() {
-  const mode = document.getElementById('hypershift-mode').value;
-  const style = document.getElementById('hypershift-switch-style').value;
-  const setVisible = (id, visible) => {
-    document.getElementById(id).style.display = visible ? '' : 'none';
-  };
-  setVisible('hypershift-switch-style-field', mode === 'layer_switch');
-  setVisible('hypershift-layer-count-field', mode === 'layer_switch' && style === 'toggle');
-  setVisible('hypershift-modifier-key-field', mode === 'modifier_key');
-  updateLayerColumnAvailability();
-}
-
-// How many of the Analog Keys table's layer columns (Default always counts
-// as 1) are actually reachable given the current Hyper Shift settings:
-// modifier_key mode never switches layers at all (1, Default only);
-// momentary is always exactly 2 (Default/Layer1); toggle reaches
-// layer_count (2 or 3). Columns beyond that count are shown hatched
-// (.layer-col-unreachable) — still editable (config.toml keeps whatever is
-// there either way), just visually marked as not currently in play.
-function reachableLayerCount() {
-  const mode = document.getElementById('hypershift-mode').value;
-  if (mode === 'modifier_key') return 1;
-  const style = document.getElementById('hypershift-switch-style').value;
-  if (style === 'toggle') return Number(document.getElementById('hypershift-layer-count').value);
-  return 2; // momentary
-}
-
-function updateLayerColumnAvailability() {
-  const reachable = reachableLayerCount();
-  for (const layer of [1, 2]) {
-    const unreachable = layer >= reachable;
-    document.querySelectorAll('[data-layer="' + layer + '"]').forEach(el => {
-      el.classList.toggle('layer-col-unreachable', unreachable);
-    });
-  }
-}
-
-function perKeyValues(inputIdPrefix) {
-  const values = [];
-  for (let i = 0; i < 20; i++) {
-    const enabled = document.getElementById('perkey-enable-' + i).checked;
-    values.push(enabled ? Number(document.getElementById(inputIdPrefix + i).value) : null);
-  }
-  return values;
-}
-
 async function save() {
-  const status = document.getElementById('status');
-  const btn = document.getElementById('save-btn');
+  stopRecording();
+  const btn = $('#save-btn');
   btn.disabled = true;
-  status.textContent = I18N[currentLang].statusSaving;
-  status.className = '';
-
-  const keysDefault = [];
-  const keysLayer1 = [];
-  const keysLayer2 = [];
-  for (let i = 0; i < 20; i++) {
-    keysDefault.push(pickerValue('analog-default-' + i));
-    keysLayer1.push(pickerValue('analog-layer1-' + i));
-    keysLayer2.push(pickerValue('analog-layer2-' + i));
-  }
-
-  const payload = {
-    keys_default: keysDefault,
-    keys_layer1: keysLayer1,
-    keys_layer2: keysLayer2,
-    hypershift_mode: document.getElementById('hypershift-mode').value,
-    hypershift_switch_style: document.getElementById('hypershift-switch-style').value,
-    hypershift_layer_count: Number(document.getElementById('hypershift-layer-count').value),
-    hypershift_modifier_key: pickerValue('hypershift-modifier-key'),
-    dpad_left: pickerValue('dpad-left'),
-    dpad_up: pickerValue('dpad-up'),
-    dpad_right: pickerValue('dpad-right'),
-    dpad_down: pickerValue('dpad-down'),
-    wheel_up: pickerValue('wheel-up'),
-    wheel_down: pickerValue('wheel-down'),
-    middle_click: pickerValue('middle-click'),
-    t_on: Number(document.getElementById('t-on').value),
-    t_off: Number(document.getElementById('t-off').value),
-    per_key_t_on: perKeyValues('perkey-ton-'),
-    per_key_t_off: perKeyValues('perkey-toff-'),
-    lighting_effect: document.getElementById('lighting-effect').value,
-    lighting_color: document.getElementById('lighting-color').value.replace('#', '').toUpperCase(),
-    lighting_brightness: Number(document.getElementById('lighting-brightness').value),
-    lighting_wave_direction: document.getElementById('lighting-direction').value,
-    lighting_reactive_speed: Number(document.getElementById('lighting-speed').value),
-    layer_indicator_enabled: document.getElementById('layer-indicator-enabled').checked,
-    layer_indicator_color: document.getElementById('layer-indicator-color').value,
-    language: currentLang,
-  };
-
+  const s = $('#save-state');
+  s.className = ''; s.textContent = 'Saving…';
   try {
-    const res = await fetch('/api/config', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    });
-    const body = await res.json();
+    const res = await fetch('/api/config', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cfg) });
+    const body = await res.json().catch(() => ({}));
     if (res.ok && body.ok) {
-      status.textContent = I18N[currentLang].statusSaved;
-      status.className = 'ok';
+      saved = JSON.stringify(cfg);
+      s.className = 'ok'; s.textContent = 'Saved';
+      toast('Saved — the keypad uses it right away');
+      setTimeout(() => { if (s.className === 'ok') { s.className = ''; s.textContent = ''; } }, 2500);
     } else {
-      status.textContent = I18N[currentLang].statusErrorPrefix + (body.error || res.status);
-      status.className = 'err';
+      s.className = 'err'; s.textContent = 'Not saved';
+      toast('Couldn\'t save: ' + (body.error || res.status), true);
     }
   } catch (e) {
-    status.textContent = I18N[currentLang].statusNetworkErrorPrefix + e;
-    status.className = 'err';
-  } finally {
-    btn.disabled = false;
+    s.className = 'err'; s.textContent = 'Not saved';
+    toast('Couldn\'t reach the driver. Is it running?', true);
   }
+  markDirty();
 }
 
-document.getElementById('save-btn').addEventListener('click', save);
-document.getElementById('lighting-effect').addEventListener('change', updateLightingFieldVisibility);
-document.getElementById('hypershift-mode').addEventListener('change', updateHypershiftFieldVisibility);
-document.getElementById('hypershift-switch-style').addEventListener('change', updateHypershiftFieldVisibility);
-document.getElementById('hypershift-layer-count').addEventListener('change', updateLayerColumnAvailability);
-document.getElementById('calib-toggle-btn').addEventListener('click', toggleCalibration);
-document.getElementById('language-select').addEventListener('change', (e) => setLanguage(e.target.value));
-window.addEventListener('beforeunload', () => {
-  if (calibrationTimer) {
-    navigator.sendBeacon('/api/calibration/stop');
-  }
+// ------------------------------------------------------------------ wiring
+document.querySelectorAll('nav button').forEach(b => b.addEventListener('click', () => {
+  stopRecording();
+  document.querySelectorAll('nav button').forEach(x => x.setAttribute('aria-selected', x === b ? 'true' : 'false'));
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.id === 'tab-' + b.dataset.tab));
+  if (b.dataset.tab !== 'sense' && calibTimer) toggleCalib();
+}));
+document.querySelectorAll('#layer-seg button').forEach(b => b.addEventListener('click', () => {
+  layer = +b.dataset.layer;
+  if (selected !== 'thumb' && !selected.startsWith('k')) selected = 'k0';
+  renderDevice(); renderEditor();
+}));
+$('#save-btn').addEventListener('click', save);
+$('#revert-btn').addEventListener('click', () => { cfg = JSON.parse(saved); renderAll(); toast('Changes thrown away'); });
+$('#calib-btn').addEventListener('click', toggleCalib);
+window.addEventListener('keydown', e => {
+  if (!recorder && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); if (!$('#save-btn').disabled) save(); }
 });
-init();
+window.addEventListener('beforeunload', e => {
+  if (calibTimer) navigator.sendBeacon('/api/calibration/stop');
+});
+wireLighting();
+load().catch(e => {
+  document.body.innerHTML = '<div style="display:grid;place-items:center;height:100vh;color:#9a9cab">Couldn\'t load the settings from the driver. Is it running?</div>';
+});
 </script>
 </body>
 </html>

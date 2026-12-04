@@ -13,6 +13,7 @@ function Say($msg, $color = 'Gray') { Write-Host $msg -ForegroundColor $color }
 Say "`n=== Tartarus Pro driver setup ===`n" Cyan
 
 # 1. Stop a running copy so its files can be replaced.
+Get-Process tartarus_settings -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
 $running = Get-Process tartarus_driver -ErrorAction SilentlyContinue
 if ($running) {
     Say "Stopping the running driver..."
@@ -85,10 +86,14 @@ function New-Shortcut($path, $target, $arguments, $description) {
 New-Item -ItemType Directory -Force $menu | Out-Null
 New-Shortcut (Join-Path $startup 'Tartarus Driver.lnk') $exe 'tray' 'Tartarus Pro driver (tray)'
 New-Shortcut (Join-Path $menu 'Tartarus Driver.lnk') $exe 'tray' 'Start the Tartarus Pro driver'
-$url = Join-Path $menu 'Tartarus Settings.url'
-"[InternetShortcut]`r`nURL=http://127.0.0.1:7878/`r`nIconFile=$exe`r`nIconIndex=0" | Set-Content $url -Encoding ASCII
+Remove-Item (Join-Path $menu 'Tartarus Settings.url') -Force -ErrorAction SilentlyContinue  # older versions
+$settingsExe = Join-Path $dest 'tartarus_settings.exe'
+New-Shortcut (Join-Path $menu 'Tartarus Settings.lnk') $settingsExe '' 'Change your Tartarus Pro key binds'
+$s = $shell.CreateShortcut((Join-Path $menu 'Tartarus Settings.lnk')); $s.IconLocation = "$settingsExe,0"; $s.Save()
+New-Shortcut ([IO.Path]::Combine([Environment]::GetFolderPath('Desktop'), 'Tartarus Settings.lnk')) $settingsExe '' 'Change your Tartarus Pro key binds'
+$s = $shell.CreateShortcut([IO.Path]::Combine([Environment]::GetFolderPath('Desktop'), 'Tartarus Settings.lnk')); $s.IconLocation = "$settingsExe,0"; $s.Save()
 New-Shortcut (Join-Path $menu 'Uninstall Tartarus Driver.lnk') 'powershell.exe' "-NoProfile -ExecutionPolicy Bypass -File `"$dest\uninstall.ps1`"" 'Remove the Tartarus Pro driver'
-Say "Added: start at sign-in, and Start menu > Tartarus Driver."
+Say "Added: start at sign-in, a Tartarus Settings desktop shortcut, and Start menu > Tartarus Driver."
 
 # 5. Synapse would double every key press.
 $synapseStartup = (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -ErrorAction SilentlyContinue).RazerAppEngine
@@ -115,4 +120,4 @@ if ($needReboot) {
     Start-Process $exe -ArgumentList 'tray' -WorkingDirectory $dest
     Say "`nSetup finished. The driver is running in the system tray." Cyan
 }
-Say "Change key binds: Start menu > Tartarus Driver > Tartarus Settings (driver must be running)."
+Say "Change key binds: open Tartarus Settings (desktop or Start menu), or click the tray icon."

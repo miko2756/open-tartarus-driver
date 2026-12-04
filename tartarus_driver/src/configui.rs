@@ -263,13 +263,13 @@ pub fn run_configui_server() {
         Ok(s) => s,
         Err(e) => {
             eprintln!(
-                "configui: 127.0.0.1:{PORT} でローカルサーバーを起動できませんでした: {e} \
-                 (他のプロセスがこのポートを使用中の可能性があります)"
+                "configui: could not start the local server on 127.0.0.1:{PORT}: {e} \
+                 (another program may be using this port)"
             );
             return;
         }
     };
-    println!("configui: ブラウザで http://127.0.0.1:{PORT}/ を開いてください (終了はCtrl+C)");
+    println!("configui: open http://127.0.0.1:{PORT}/ in a browser (Ctrl+C to quit)");
 
     for request in server.incoming_requests() {
         handle_request(request);
@@ -279,7 +279,7 @@ pub fn run_configui_server() {
 fn handle_request(request: tiny_http::Request) {
     if !request_origin_is_trusted(&request) {
         eprintln!(
-            "configui: 信頼できないHost/Originからのリクエストを拒否しました \
+            "configui: rejected a request from an untrusted Host/Origin \
              (Host={:?}, Origin={:?})",
             find_header(&request, "Host"),
             find_header(&request, "Origin")
@@ -338,9 +338,9 @@ fn handle_request(request: tiny_http::Request) {
                     request,
                     payload.validate_and_save(),
                     Some(
-                        "configui: config.toml を更新しました。動作中の tartarus_driver は約1秒以内に自動で新しい割り当てを反映します。",
+                        "configui: config.toml updated. A running tartarus_driver picks up the new binds within about a second.",
                     ),
-                    "保存エラー",
+                    "save error",
                 ),
                 Err(e) => respond_invalid_json(request, e),
             }
@@ -352,7 +352,7 @@ fn handle_request(request: tiny_http::Request) {
                     let cfg: DriverConfig = crate::config::load();
                     let mut payload = ConfigPayload::from_driver_config(&cfg);
                     payload.language = lang.language;
-                    respond_after_save(request, payload.validate_and_save(), None, "言語設定の保存エラー")
+                    respond_after_save(request, payload.validate_and_save(), None, "language save error")
                 }
                 Err(e) => respond_invalid_json(request, e),
             }
@@ -367,6 +367,6 @@ fn handle_request(request: tiny_http::Request) {
 // request rather than crashing the server loop.
 fn respond_ignore_error(result: std::io::Result<()>) {
     if let Err(e) = result {
-        eprintln!("configui: レスポンス送信に失敗しました(クライアント切断など): {e}");
+        eprintln!("configui: failed to send a response (client disconnected?): {e}");
     }
 }

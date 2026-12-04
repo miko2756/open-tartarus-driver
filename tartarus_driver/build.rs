@@ -1,3 +1,7 @@
-// No build-time setup needed. (This used to delay-load interception.dll;
-// the Interception kernel filter is no longer used — see src/winusb.rs.)
-fn main() {}
+fn main() {
+    // App icon (resource ID 1), used for the exe, shortcuts and the tray icon.
+    let mut res = winresource::WindowsResource::new();
+    res.set_icon("assets/app.ico");
+    res.set("FileDescription", "Tartarus Pro driver");
+    res.compile().expect("failed to embed the app icon");
+}

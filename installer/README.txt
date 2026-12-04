@@ -10,12 +10,13 @@ INSTALL
   The driver then starts by itself every time you sign in (tray icon).
 
 CHANGE KEY BINDS
-  Start menu > Tartarus Driver > Tartarus Settings (the driver must be running),
-  or right-click the tray icon > Open settings.
-  Each key has Ctrl / Shift / Alt / Win toggles for shortcuts, and a
-  "Record" button: click it, then press the shortcut (e.g. Ctrl+Shift+Z).
-  Special values: PASSTHROUGH = leave the wheel / wheel-click as a normal
-  mouse; RIGHT_CLICK = wheel-click acts as right click.
+  Open "Tartarus Settings" (desktop shortcut or Start menu), or click the
+  tray icon. It shows the keypad: click any key, the D-pad, the scroll
+  wheel or the thumb button, then pick a key, record a shortcut
+  (e.g. Ctrl+Shift+Z), or toggle Ctrl / Shift / Alt / Win. Click Save.
+  The Standard / Hypershift switch above the keypad picks which layer you
+  are editing. The Actuation tab sets how deep keys must be pressed; the
+  Lighting tab sets the LEDs. It starts the driver if it isn't running.
   Held keys repeat like a normal keyboard, using your Windows repeat
   delay and rate (Control Panel > Keyboard).
 
@@ -39,5 +40,5 @@ NOTES
     It puts Windows' normal D-pad/wheel drivers back and saves your key
     binds to Documents\tartarus-config-backup.toml.
   - Modified build of open-tartarus-driver v1.0.7
-    (github.com/ultramonaka/open-tartarus-driver, GPL-3.0); source in
+    by ultramonaka (GPL-3.0); source in
     files\source.

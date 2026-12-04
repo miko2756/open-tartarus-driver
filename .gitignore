@@ -32,3 +32,5 @@ interception.dll
 
 # Output of scripts/make-public-release-zip.ps1
 /dist/
+
+/tartarus_settings/target

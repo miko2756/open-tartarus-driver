@@ -3,8 +3,7 @@
 **[English](#english)** | **[日本語](#japanese)**
 
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
-![Version](https://img.shields.io/badge/version-1.0.7-informational.svg)
-![Author](https://img.shields.io/badge/author-ultramonaka-lightgrey.svg)
+![Version](https://img.shields.io/badge/version-1.0.9-informational.svg)
 
 ---
 
@@ -93,7 +92,7 @@ If any of this isn't done, `tartarus_driver` prints a warning and disables only 
 
 Licensed under the **[GNU General Public License v3.0 (GPL-3.0)](LICENSE)**.
 
-**Author**: [ultramonaka](https://github.com/ultramonaka)
+**Original author**: ultramonaka
 
 ---
 
@@ -180,4 +179,4 @@ Synapseは不要。起動時に自動でアナログストリームの有効化�
 
 **[GNU General Public License v3.0 (GPL-3.0)](LICENSE)** の下で公開しています。
 
-**作者**: [ultramonaka](https://github.com/ultramonaka)
+**作者**: ultramonaka

@@ -7,6 +7,12 @@
 <a name="english"></a>
 ## English
 
+### v1.0.9 (fork)
+
+- **Added**: Tartarus Settings (`tartarus_settings.exe`), a settings app in its own window. It draws the keypad: click a key, the D-pad, the scroll wheel or the Hyper Response button to change it, with a key picker, search, shortcut recording and Ctrl/Shift/Alt/Win toggles. Tabs for Actuation (per-key press points, live key depth) and Lighting. It starts the driver if it isn't running. Built with WebView2 (preinstalled on Windows 10/11).
+- **Changed**: the tray menu and all messages are in English; clicking the tray icon opens Tartarus Settings. "Check for updates" points at this fork's releases.
+- **Added**: an app icon for both programs and the tray. The installer adds a Tartarus Settings desktop and Start menu shortcut.
+
 ### v1.0.8-winusb (fork)
 
 - **Changed**: the D-pad, Hyper Response thumb button, scroll wheel and wheel click are now read through Microsoft's inbox WinUSB driver instead of the Interception kernel filter, which kernel-level anti-cheat flags. `installer/files/winusb/setup-winusb.ps1` binds WinUSB to the keypad's interfaces 0 and 2 (interface 1, the analog keys, keeps the HID driver); `remove-winusb.ps1` undoes it. Razer's control channel (analog unlock, lighting) goes over WinUSB control transfers when interface 2 isn't HID.

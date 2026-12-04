@@ -216,14 +216,14 @@ impl DriverConfig {
 }
 
 fn parse_color(s: &str) -> Result<Color, String> {
-    lighting::parse_hex_color(s).ok_or_else(|| format!("\"{s}\" は RRGGBB形式の16進数カラーコードではありません"))
+    lighting::parse_hex_color(s).ok_or_else(|| format!("\"{s}\" is not an RRGGBB hex color"))
 }
 
 fn parse_direction(s: &str) -> Result<WaveDirection, String> {
     match s {
         "left" => Ok(WaveDirection::Left),
         "right" => Ok(WaveDirection::Right),
-        other => Err(format!("wave_direction は \"left\" または \"right\" である必要があります(値: \"{other}\")")),
+        other => Err(format!("wave_direction must be \"left\" or \"right\" (got \"{other}\")")),
     }
 }
 
@@ -240,11 +240,11 @@ fn build_effect(effect_name: &str, color: &str, wave_direction: &str, reactive_s
         "wave" => Ok(Effect::Wave(parse_direction(wave_direction)?)),
         "reactive" => {
             if !(1..=4).contains(&reactive_speed) {
-                return Err(format!("reactive_speed は1〜4である必要があります(値: {reactive_speed})"));
+                return Err(format!("reactive_speed must be 1-4 (got {reactive_speed})"));
             }
             Ok(Effect::Reactive { speed: reactive_speed, color: parse_color(color)? })
         }
-        other => Err(format!("\"{other}\" は認識できないライティングエフェクト名です")),
+        other => Err(format!("\"{other}\" is not a recognized lighting effect")),
     }
 }
 
