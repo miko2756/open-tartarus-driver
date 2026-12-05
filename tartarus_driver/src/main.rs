@@ -324,6 +324,82 @@ static SHUTDOWN_REQUESTED: AtomicBool = AtomicBool::new(false);
 // sets everything up again (WinUSB claims, the analog unlock, lighting).
 pub(crate) static RESTART_REQUESTED: AtomicBool = AtomicBool::new(false);
 
+// D-pad / thumb button / wheel state, for the settings page's "set it up"
+// prompt: they only work once their USB interfaces are switched to WinUSB,
+// which needs the keypad plugged in (the installer skips it otherwise).
+pub(crate) const DPAD_WAITING: u8 = 0; // keypad not opened yet
+pub(crate) const DPAD_ACTIVE: u8 = 1;
+pub(crate) const DPAD_NEEDS_SETUP: u8 = 2;
+pub(crate) const DPAD_SETTING_UP: u8 = 3;
+pub(crate) static DPAD_STATE: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(DPAD_WAITING);
+// Outcome of the last setup run from the settings page: done / failed /
+// cancelled / missing. Kept for the page to report.
+pub(crate) static DPAD_SETUP_RESULT: std::sync::Mutex<Option<&'static str>> = std::sync::Mutex::new(None);
+// Only tray mode can restart itself, so only it offers the setup.
+pub(crate) static TRAY_MODE: AtomicBool = AtomicBool::new(false);
+// Set by the settings page: the restarted copy runs the WinUSB setup before
+// it opens the keypad (the setup re-plugs the interfaces, so it can't run
+// while this copy holds them open).
+pub(crate) static SETUP_DPAD_ON_RESTART: AtomicBool = AtomicBool::new(false);
+
+/// Runs installer/winusb/setup-winusb.ps1 elevated (Windows asks for
+/// permission) and waits for it. Returns done / failed / cancelled / missing.
+fn run_dpad_setup() -> &'static str {
+    use windows::Win32::Foundation::{CloseHandle, ERROR_CANCELLED};
+    use windows::Win32::System::Threading::{GetExitCodeProcess, WaitForSingleObject, INFINITE};
+    use windows::Win32::UI::Shell::{ShellExecuteExW, SEE_MASK_NOCLOSEPROCESS, SHELLEXECUTEINFOW};
+    use windows::Win32::UI::WindowsAndMessaging::SW_HIDE;
+
+    let root = app_root();
+    let Some(script) = [root.join("winusb").join("setup-winusb.ps1"), root.join("installer").join("files").join("winusb").join("setup-winusb.ps1")]
+        .into_iter()
+        .find(|p| p.exists())
+    else {
+        eprintln!("[setup] setup-winusb.ps1 not found next to the driver; reinstall to set up the D-pad and wheel.");
+        return "missing";
+    };
+    let log = std::env::temp_dir().join("tartarus-winusb-setup.log");
+    println!("[setup] Setting up the D-pad, thumb button and wheel (Windows will ask for permission)...");
+    let wide = |s: &str| s.encode_utf16().chain(std::iter::once(0)).collect::<Vec<u16>>();
+    let verb = wide("runas");
+    let file = wide("powershell.exe");
+    let params = wide(&format!(
+        "-NoProfile -ExecutionPolicy Bypass -File \"{}\" -LogPath \"{}\"",
+        script.display(),
+        log.display()
+    ));
+    let mut info = SHELLEXECUTEINFOW {
+        cbSize: size_of::<SHELLEXECUTEINFOW>() as u32,
+        fMask: SEE_MASK_NOCLOSEPROCESS,
+        lpVerb: windows::core::PCWSTR(verb.as_ptr()),
+        lpFile: windows::core::PCWSTR(file.as_ptr()),
+        lpParameters: windows::core::PCWSTR(params.as_ptr()),
+        nShow: SW_HIDE.0,
+        ..Default::default()
+    };
+    unsafe {
+        if let Err(e) = ShellExecuteExW(&mut info) {
+            if e.code() == ERROR_CANCELLED.to_hresult() {
+                println!("[setup] Permission wasn't given; the D-pad and wheel stay as they are.");
+                return "cancelled";
+            }
+            eprintln!("[setup] Couldn't start the setup: {e}");
+            return "failed";
+        }
+        let _ = WaitForSingleObject(info.hProcess, INFINITE);
+        let mut code = 1u32;
+        let _ = GetExitCodeProcess(info.hProcess, &mut code);
+        let _ = CloseHandle(info.hProcess);
+        if code == 0 {
+            println!("[setup] D-pad, thumb button and wheel set up.");
+            "done"
+        } else {
+            eprintln!("[setup] Setup failed (exit code {code}); details in {}", log.display());
+            "failed"
+        }
+    }
+}
+
 pub(crate) fn request_restart(reason: &str) {
     if !RESTART_REQUESTED.swap(true, Ordering::SeqCst) {
         println!("Reconnecting to the keypad: {reason}.");
@@ -762,8 +838,24 @@ fn run_tray_mode() {
         println!("Previous copy has exited; reconnecting.");
     }
 
+    TRAY_MODE.store(true, Ordering::SeqCst);
     std::thread::spawn(configui::run_configui_server);
     tray::spawn_tray_icon_thread();
+
+    // Asked for from the settings page: set up the D-pad, thumb button and
+    // wheel before opening the keypad, then let Windows finish re-plugging
+    // those interfaces.
+    if args.iter().any(|a| a == "--setup-dpad") {
+        DPAD_STATE.store(DPAD_SETTING_UP, Ordering::SeqCst);
+        let result = run_dpad_setup();
+        if let Ok(mut r) = DPAD_SETUP_RESULT.lock() {
+            *r = Some(result);
+        }
+        DPAD_STATE.store(DPAD_WAITING, Ordering::SeqCst);
+        if result == "done" {
+            std::thread::sleep(Duration::from_secs(3));
+        }
+    }
 
     // Started at sign-in, the keypad may not be plugged in (or ready) yet:
     // wait for it instead of exiting. The tray icon and settings page stay
@@ -800,8 +892,12 @@ fn run_tray_mode() {
             Ok(exe) => {
                 use std::os::windows::process::CommandExt;
                 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+                let mut args = vec!["tray".to_string(), "--after".to_string(), std::process::id().to_string()];
+                if SETUP_DPAD_ON_RESTART.load(Ordering::SeqCst) {
+                    args.push("--setup-dpad".to_string());
+                }
                 let spawned = std::process::Command::new(exe)
-                    .args(["tray", "--after", &std::process::id().to_string()])
+                    .args(&args)
                     .current_dir(app_root())
                     .creation_flags(CREATE_NO_WINDOW)
                     // This process has no console, so its standard handles
@@ -894,7 +990,9 @@ fn run_driver(run_forever: bool, duration_secs: u64) {
     // kernel-level anti-cheat flags it. Without WinUSB set up, those inputs
     // simply stay as Windows' normal arrows / Alt / wheel and nothing hooks
     // or blocks the user's real keyboard.
-    if !winusb::spawn_input_threads() {
+    let dpad_ok = winusb::spawn_input_threads();
+    DPAD_STATE.store(if dpad_ok { DPAD_ACTIVE } else { DPAD_NEEDS_SETUP }, Ordering::SeqCst);
+    if !dpad_ok {
         eprintln!(
             "WARNING: WinUSB isn't set up for the keypad, so the D-pad, thumb button and wheel keep their normal Windows behavior (no remapping). Run installer/winusb/setup-winusb.ps1 as administrator to enable it."
         );

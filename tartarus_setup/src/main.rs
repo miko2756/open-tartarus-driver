@@ -383,7 +383,7 @@ fn install(startup: bool, desktop: bool, log: Log) -> Result<(), String> {
         "DONE" => log("ok", "D-pad, thumb button and wheel set up."),
         "ALREADY" => log("ok", "D-pad, thumb button and wheel were already set up."),
         "STAGED" => log("ok", "D-pad, thumb button and wheel were set up before. The keypad isn't plugged in right now; they work as soon as it is."),
-        "NOTFOUND" => log("warn", "The Tartarus Pro isn't plugged in, so the D-pad and wheel weren't set up. Plug it in and run this installer again."),
+        "NOTFOUND" => log("warn", "The Tartarus Pro isn't plugged in, so the D-pad and wheel weren't set up. Plug it in and open Tartarus Settings: it offers to finish the setup."),
         "CANCELLED" => log("warn", "Skipped the D-pad and wheel setup (permission wasn't given). The 20 keys still work; run the installer again to set them up."),
         _ => log("warn", "The D-pad and wheel setup failed (details in %TEMP%\\tartarus-winusb-setup.log). The 20 keys still work."),
     }

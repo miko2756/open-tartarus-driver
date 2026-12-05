@@ -7,6 +7,11 @@
 <a name="english"></a>
 ## English
 
+### v1.0.13 (fork)
+
+- **Added**: If the keypad wasn't plugged in during install, Tartarus Settings now shows a banner with a **Set up now** button that finishes the D-pad, thumb button and scroll wheel setup (Windows asks for permission once). No need to run the installer again.
+- **Fixed**: The tray icon could go missing after the driver reconnected on waking from sleep (the taskbar wasn't ready yet). The driver now keeps trying until the icon shows, and puts it back if Explorer restarts.
+
 ### v1.0.12 (fork)
 
 - **Fixed**: The keypad stopped working after the PC woke from sleep (Windows resets USB devices, which left the driver holding dead connections). The driver now notices the wake, or the keypad dropping out, and reconnects on its own within a few seconds. Unplugging and replugging the keypad recovers the same way.

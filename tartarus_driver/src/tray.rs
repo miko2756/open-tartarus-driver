@@ -23,11 +23,12 @@ use windows::core::PCWSTR;
 use windows::Win32::Foundation::{HINSTANCE, HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::Shell::{
-    ShellExecuteW, Shell_NotifyIconW, NIF_ICON, NIF_MESSAGE, NIF_TIP, NIM_ADD, NIM_DELETE,
+    ShellExecuteW, Shell_NotifyIconW, NIF_ICON, NIF_MESSAGE, NIF_TIP, NIM_ADD, NIM_DELETE, NIM_MODIFY,
     NOTIFYICONDATAW,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    AppendMenuW, CreatePopupMenu, CreateWindowExW, DefWindowProcW, DestroyWindow,
+    AppendMenuW, CreatePopupMenu, CreateWindowExW, DefWindowProcW, DestroyWindow, KillTimer,
+    RegisterWindowMessageW, SetTimer, WM_TIMER,
     DispatchMessageW, GetCursorPos, GetMessageW, LoadIconW, PostQuitMessage, RegisterClassExW,
     SetForegroundWindow, TrackPopupMenu, TranslateMessage, HICON, IDI_APPLICATION, MF_DISABLED,
     MF_GRAYED, MF_SEPARATOR, MF_STRING, MSG, SW_SHOWNORMAL, TPM_LEFTALIGN, TPM_RIGHTBUTTON,
@@ -48,6 +49,33 @@ const PBT_APMRESUMEAUTOMATIC: usize = 0x12;
 // The tray window, so the icon can be removed before an automatic restart
 // (otherwise a stale icon lingers until the mouse passes over it).
 static TRAY_HWND: std::sync::atomic::AtomicIsize = std::sync::atomic::AtomicIsize::new(0);
+
+static TRAY_ICON: std::sync::atomic::AtomicIsize = std::sync::atomic::AtomicIsize::new(0);
+// "TaskbarCreated" is broadcast when Explorer (re)starts, which wipes every
+// tray icon; the icon has to be added again then.
+static TASKBAR_CREATED: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+const RETRY_TIMER_ID: usize = 1;
+
+fn add_icon(hwnd: HWND) -> bool {
+    let mut nid = NOTIFYICONDATAW {
+        cbSize: size_of::<NOTIFYICONDATAW>() as u32,
+        hWnd: hwnd,
+        uID: TRAY_ICON_ID,
+        uFlags: NIF_ICON | NIF_MESSAGE | NIF_TIP,
+        uCallbackMessage: WM_TRAYICON,
+        hIcon: HICON(TRAY_ICON.load(Ordering::SeqCst) as _),
+        ..Default::default()
+    };
+    let tip: Vec<u16> = "Tartarus Driver\0".encode_utf16().collect();
+    for (dst, src) in nid.szTip.iter_mut().zip(tip.iter()) {
+        *dst = *src;
+    }
+    unsafe {
+        // NIM_ADD can report failure after a timeout even though the icon
+        // was added; NIM_MODIFY succeeding means it is there.
+        Shell_NotifyIconW(NIM_ADD, &nid).as_bool() || Shell_NotifyIconW(NIM_MODIFY, &nid).as_bool()
+    }
+}
 
 pub fn remove_icon() {
     let raw = TRAY_HWND.load(Ordering::SeqCst);
@@ -103,6 +131,23 @@ unsafe extern "system" fn wnd_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam:
                     }
                 }
                 _ => {}
+            }
+            LRESULT(0)
+        }
+        WM_TIMER if wparam.0 == RETRY_TIMER_ID => {
+            if add_icon(hwnd) {
+                unsafe {
+                    let _ = KillTimer(hwnd, RETRY_TIMER_ID);
+                }
+                println!("[tray] tray icon shown.");
+            }
+            LRESULT(0)
+        }
+        m if m != 0 && m == TASKBAR_CREATED.load(Ordering::SeqCst) => {
+            if !add_icon(hwnd) {
+                unsafe {
+                    SetTimer(hwnd, RETRY_TIMER_ID, 2000, None);
+                }
             }
             LRESULT(0)
         }
@@ -241,24 +286,16 @@ pub fn spawn_tray_icon_thread() {
         let icon: HICON = LoadIconW(hinstance, PCWSTR(1 as _))
             .or_else(|_| LoadIconW(None, IDI_APPLICATION))
             .unwrap_or_default();
-        let mut nid = NOTIFYICONDATAW {
-            cbSize: size_of::<NOTIFYICONDATAW>() as u32,
-            hWnd: hwnd,
-            uID: TRAY_ICON_ID,
-            uFlags: NIF_ICON | NIF_MESSAGE | NIF_TIP,
-            uCallbackMessage: WM_TRAYICON,
-            hIcon: icon,
-            ..Default::default()
-        };
-        let tip: Vec<u16> = "Tartarus Driver\0".encode_utf16().collect();
-        for (dst, src) in nid.szTip.iter_mut().zip(tip.iter()) {
-            *dst = *src;
-        }
+        TRAY_ICON.store(icon.0 as isize, Ordering::SeqCst);
+        TASKBAR_CREATED.store(RegisterWindowMessageW(w!("TaskbarCreated")), Ordering::SeqCst);
 
-        if !Shell_NotifyIconW(NIM_ADD, &nid).as_bool() {
-            eprintln!("[tray] WARNING: failed to add tray icon.");
-        } else {
+        if add_icon(hwnd) {
             println!("[tray] tray icon shown; right-click it for the menu (Open settings / Quit).");
+        } else {
+            // Right after sign-in or waking from sleep the taskbar may not be
+            // ready yet. Keep trying every 2 seconds until it takes the icon.
+            println!("[tray] taskbar not ready yet; will keep trying to add the tray icon.");
+            SetTimer(hwnd, RETRY_TIMER_ID, 2000, None);
         }
 
         let mut msg = MSG::default();

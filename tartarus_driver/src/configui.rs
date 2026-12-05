@@ -346,6 +346,39 @@ fn handle_request(request: tiny_http::Request) {
             let json = serde_json::to_string(&live).unwrap_or_else(|_| "{\"active\":false,\"depths\":[]}".to_string());
             request.respond(json_response(json, 200))
         }
+        (Method::Get, "/api/status") => {
+            let dpad = match crate::DPAD_STATE.load(Ordering::SeqCst) {
+                crate::DPAD_ACTIVE => "active",
+                crate::DPAD_NEEDS_SETUP => "needs_setup",
+                crate::DPAD_SETTING_UP => "setting_up",
+                _ => "waiting",
+            };
+            let last = crate::DPAD_SETUP_RESULT.lock().ok().and_then(|r| *r);
+            let json = serde_json::json!({
+                "dpad": dpad,
+                "lastSetup": last,
+                "canSetup": crate::TRAY_MODE.load(Ordering::SeqCst),
+            });
+            request.respond(json_response(json.to_string(), 200))
+        }
+        (Method::Post, "/api/dpad/setup") => {
+            if !crate::TRAY_MODE.load(Ordering::SeqCst) {
+                request.respond(json_response(
+                    "{\"ok\":false,\"error\":\"Start the driver from the Start menu (tray mode) to set this up here.\"}".to_string(),
+                    409,
+                ))
+            } else if crate::DPAD_STATE.load(Ordering::SeqCst) != crate::DPAD_NEEDS_SETUP {
+                request.respond(json_response("{\"ok\":false,\"error\":\"Nothing to set up right now.\"}".to_string(), 409))
+            } else {
+                crate::SETUP_DPAD_ON_RESTART.store(true, Ordering::SeqCst);
+                crate::DPAD_STATE.store(crate::DPAD_SETTING_UP, Ordering::SeqCst);
+                println!("configui: D-pad/wheel setup requested from the settings page.");
+                let r = request.respond(json_response("{\"ok\":true}".to_string(), 200));
+                // Restart so the setup runs while nothing holds the keypad.
+                crate::request_restart("setting up the D-pad and wheel");
+                r
+            }
+        }
         (Method::Get, "/api/version") => {
             request.respond(json_response(format!("{{\"version\":{:?}}}", crate::VERSION), 200))
         }
